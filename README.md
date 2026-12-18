@@ -2,43 +2,19 @@
 
 **Write in Markdown. Present beautifully.**
 
-MarkDeck is a lightweight, browser-based tool that transforms Markdown into polished, editable PowerPoint presentations. It aims to simplify presentation creation without the complexity of traditional presentation software.
+MarkDeck is a planned browser app for turning Markdown into editable PowerPoint
+presentations. Write or paste an outline, separate slides with `---`, preview
+a theme and download a .pptx. Your content stays in your browser.
 
-## Features
+## Status
 
-Planned for the initial release:
+Early development. The application hasn't been initialized yet.
+See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Amvp) for progress.
 
-- Markdown editor with live slide preview.
-- Multiple slide layouts and themes.
-- Customizable colors, fonts, and backgrounds.
-- Export to editable PowerPoint (.pptx) files.
-- Simple, intuitive user interface.
-- No account or AI dependency required.
+## Planned stack
 
-## How It Works
+React, TypeScript, Vite and plain CSS, with Remark for Markdown parsing
+and PptxGenJS for PowerPoint export.
 
-1. Write or paste Markdown content.
-2. Preview the generated slides in real time.
-3. Customize the presentation's appearance.
-4. Export the presentation as a PowerPoint file.
-
-## Tech Stack
-
-- **Frontend:** Next.js, React, TypeScript
-- **Styling:** Tailwind CSS
-- **Markdown Parsing:** Remark
-- **PowerPoint Generation:** PptxGenJS
-
-## Roadmap
-
-- [ ] Basic Markdown-to-slide conversion
-- [ ] Live slide preview
-- [ ] Slide layouts and themes
-- [ ] Editable PPTX export
-- [ ] Theme customization
-- [ ] Image, table, and chart support
-- [ ] Advanced layout options
-
-## Project Philosophy
-
-Keep it simple, lightweight, and accessible. Focus on delivering a reliable core experience before introducing advanced features or unnecessary dependencies.
+- [Product requirements and sample deck](PROJECT.md)
+- [Development workflow](AGENTS.md)
