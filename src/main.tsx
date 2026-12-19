@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useRef, useState } from 'react'
 import './style.css'
-import { slideAtCaret, slideBreak } from './slides'
+import { slideForSelection, slideBreak } from './slides'
 
 const sample = `# Field notes
 A weekend in the high desert
@@ -117,10 +117,10 @@ function App() {
           onChange={({ currentTarget: field }) => {
             setSource(field.value)
             // Forward Delete can change slide boundaries without moving the caret.
-            setSelected(slideAtCaret(field.value, field.selectionStart))
+            setSelected(slideForSelection(field))
           }}
           onSelect={({ currentTarget: field }) => {
-            setSelected(slideAtCaret(field.value, field.selectionStart))
+            setSelected(slideForSelection(field))
           }}/>
         <footer>{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</footer>
       </section>

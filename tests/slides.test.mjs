@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { slideAtCaret } from '../src/slides.ts'
+import { slideAtCaret, slideForSelection } from '../src/slides.ts'
+
+test('preview follows the active end of a selection across slides', () => {
+  const range = { value: 'First\n---\nSecond', selectionStart: 2, selectionEnd: 13 }
+  assert.equal(slideForSelection({ ...range, selectionDirection: 'forward' }), 1)
+  assert.equal(slideForSelection({ ...range, selectionDirection: 'backward' }), 0)
+})
 
 test('deleting a newline can change slides at the same caret offset', () => {
   const source = 'First\n---\nSecond\n---\nThird'

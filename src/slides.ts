@@ -1,5 +1,11 @@
 export const slideBreak = /^---[ \t]*$/gm
 
+export function slideForSelection(field: Pick<HTMLTextAreaElement,
+  'value' | 'selectionStart' | 'selectionEnd' | 'selectionDirection'>) {
+  const caret = field.selectionDirection === 'backward' ? field.selectionStart : field.selectionEnd
+  return slideAtCaret(field.value, caret)
+}
+
 export function slideAtCaret(source: string, caret: number) {
   let start = 0
   let index = 0
