@@ -1,0 +1,141 @@
+import { createRoot } from 'react-dom/client'
+import { useRef, useState } from 'react'
+import './style.css'
+
+const sample = `# Field notes
+A weekend in the high desert
+
+---
+
+## The route
+
+- Sunrise at Keys View
+- Hike through Hidden Valley
+- Sunset at Cap Rock
+
+---
+
+## What to pack
+
+- Water and snacks
+- A paper map
+- An extra layer
+
+---
+
+## After dark
+
+Look up for the Milky Way.`
+
+const icons = {
+  moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  folder: 'M3 18V5h7l2 2h8v3M3 19l3-9h16l-3 9z',
+  prev: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  file: 'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h5',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+}
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={icons[name]} />
+  </svg>
+}
+
+function Slide({ text }: { text: string }) {
+  const [first, ...body] = text.trim().split('\n')
+  const cover = /^# /.test(first)
+  return <div className={cover ? 'slide cover' : 'slide'}>
+    <strong>{first.replace(/^#+ +/, '')}</strong>
+    <div>{body.join('\n').trim().replace(/^- /gm, '•  ')}</div>
+  </div>
+}
+
+function App() {
+  const [dark, setDark] = useState(false)
+  const [source, setSource] = useState(sample)
+  const [filename, setFilename] = useState('field-notes.md')
+  const [selected, setSelected] = useState(0)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+
+  // Temporary plain-text preview until the shared Markdown parser lands in #2.
+  const slides = source.split(/^---[ \t]*$/m).filter(part => part.trim())
+  const current = Math.min(selected, Math.max(0, slides.length - 1))
+
+  async function open(file: File) {
+    if (!/\.md$/i.test(file.name)) {
+      setError('Choose a Markdown (.md) file.')
+      return
+    }
+    if (source !== sample && source && !window.confirm('Replace the current text with this file?')) return
+    setLoading(true)
+    try {
+      const text = await file.text()
+      setSource(text.replace(/\r\n?/g, '\n'))
+      setFilename(file.name)
+      setSelected(0)
+      setError('')
+    } catch {
+      setError('Unable to read this file. Try another Markdown file.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <div className="workspace" data-dark={dark}>
+    <header>
+      <h1><svg viewBox="0 0 28 24" width="29" aria-hidden="true">
+        <rect width="28" height="24" rx="6" fill="#5955dc"/>
+        <path d="M6 17V7l5 6 5-6v10m5-10v10m-3-3 3 3 3-3" fill="none" stroke="white" strokeWidth="2"/>
+      </svg>MarkDeck</h1>
+      <span className="filename" title={filename}>{filename}</span>
+      <button className="mode" aria-label={dark ? 'Use light mode' : 'Use dark mode'}
+        onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/></button>
+      <button className="export" disabled title="PowerPoint export is planned for issue #4">
+        <Icon name="download"/>Export
+      </button>
+    </header>
+    <main>
+      <section className="editor" aria-label="Editor">
+        <div className="bar">
+          <label htmlFor="source"><Icon name="file"/>Markdown</label>
+          <input ref={input} hidden type="file" accept=".md" onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void open(file)
+          }}/>
+          <button disabled={loading} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
+        </div>
+        {error && <div role="alert">{error}</div>}
+        <textarea id="source" spellCheck={false} readOnly={loading} value={source}
+          placeholder="Write or paste Markdown…" onChange={e => setSource(e.target.value)}
+          onSelect={({ currentTarget: field }) => {
+            const before = field.value.slice(0, field.selectionStart)
+            setSelected(before.split(/^---[ \t]*$/m).slice(0,-1).filter(s => s.trim()).length)
+          }}/>
+        <footer>{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</footer>
+      </section>
+      <section className="stage" aria-label="Slide preview">
+        <div className="bar">
+          <span>Preview</span>
+          <button aria-label="Previous slide" disabled={!current} onClick={() => setSelected(current-1)}><Icon name="prev"/></button>
+          <span aria-live="polite">{slides.length ? current+1 : 0} / {slides.length}</span>
+          <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => setSelected(current+1)}><Icon name="next"/></button>
+        </div>
+        <div className="canvas">
+          {slides.length ? <div className="paper"><Slide key={current} text={slides[current]}/></div> : 'Start typing to preview your first slide.'}
+        </div>
+        <nav aria-label="Slides">
+          {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
+            onClick={() => setSelected(i)}><Slide text={slide}/></button>)}
+        </nav>
+      </section>
+    </main>
+  </div>
+}
+
+createRoot(document.getElementById('root')!).render(<App/>)
