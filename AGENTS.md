@@ -1,12 +1,45 @@
-# MarkDeck commit attribution
+# Working on MarkDeck
 
-For every commit that includes work by Codex, keep the human contributor
-as the primary Git author. Add the following trailer exactly once at the
-end of the commit message, separated from the message by a blank line.
+Read [PROJECT.md](PROJECT.md) and the relevant issue before changing behavior.
+The user owns product direction and UX. Discuss significant design, architecture
+or dependency changes first. Handle routine implementation decisions directly.
+
+## Engineering
+
+- Keep changes focused. Prefer native browser features and existing dependencies.
+- Use strict TypeScript, React function components, plain CSS and npm.
+- Keep parsing and layout independent of React. Share slide data, positions
+  and theme values between preview and export.
+- Treat pasted and imported Markdown as untrusted. Never execute embedded HTML
+  or scripts, or upload user content.
+
+## Verification
+
+- Test changed behavior and add regression cases for bug fixes when practical.
+- Run relevant checks defined in package.json, including type checks, lint,
+  tests and production build when available. Inspect UI changes in a browser.
+- For small changes, work solo. For substantial logic changes, delegate an
+  independent review using $markdeck-review. For user-visible behavior or
+  export changes, delegate QA using $markdeck-validate when it adds value.
+- Give each subagent the issue, diff scope and acceptance criteria. Run them
+  in parallel when independent. Only the lead edits tracked files or GitHub.
+- If delegation is unavailable, perform the checks locally and say so.
+  Investigate findings, fix confirmed defects and rerun affected checks.
+
+## GitHub
+
+- Start from current main on codex/<issue>-<topic> or codex/<topic>.
+- Keep PRs focused. Link relevant issues, summarize checks and include
+  screenshots for visible changes. Group speculative ideas in the backlog.
+- Use descriptive commits. Open draft PRs by default. Merge only with user
+  authorization, always by squash. Never force-push main.
+- Keep the human contributor as primary author. For Codex-assisted commits,
+  including the final squash, add this trailer exactly once after a blank line.
+  Omit it for entirely human work.
 
 ```text
 Co-authored-by: Codex <267193182+codex@users.noreply.github.com>
 ```
 
-When squash-merging a pull request, preserve the trailer in the final
-commit message. Omit it for work created entirely by humans.
+Keep updates brief. Lead with the outcome, checks, remaining risks and any
+decision the user needs to make. Skip repeated plans and raw logs.
