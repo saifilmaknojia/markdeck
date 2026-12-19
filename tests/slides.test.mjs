@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { slideAtCaret } from '../src/slides.ts'
 
+test('deleting a newline can change slides at the same caret offset', () => {
+  const source = 'First\n---\nSecond\n---\nThird'
+  const caret = source.indexOf('\nSecond')
+  assert.equal(slideAtCaret(source, caret), 1)
+  const edited = source.slice(0, caret) + source.slice(caret + 1)
+  assert.equal(slideAtCaret(edited, caret), 0)
+})
+
 test('a partial line at the caret cannot create a slide break', () => {
   const source = '# First\n---not a break\n---\n# Second'
   assert.equal(slideAtCaret(source, source.indexOf('not')), 0)

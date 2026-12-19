@@ -113,7 +113,12 @@ function App() {
         </div>
         {error && <div role="alert">{error}</div>}
         <textarea id="source" spellCheck={false} readOnly={loading} value={source}
-          placeholder="Write or paste Markdown…" onChange={e => setSource(e.target.value)}
+          placeholder="Write or paste Markdown…"
+          onChange={({ currentTarget: field }) => {
+            setSource(field.value)
+            // Forward Delete can change slide boundaries without moving the caret.
+            setSelected(slideAtCaret(field.value, field.selectionStart))
+          }}
           onSelect={({ currentTarget: field }) => {
             setSelected(slideAtCaret(field.value, field.selectionStart))
           }}/>
