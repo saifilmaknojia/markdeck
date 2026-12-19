@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useRef, useState } from 'react'
 import './style.css'
+import { slideAtCaret, slideBreak } from './slides'
 
 const sample = `# Field notes
 A weekend in the high desert
@@ -63,7 +64,7 @@ function App() {
   const input = useRef<HTMLInputElement>(null)
 
   // Temporary plain-text preview until the shared Markdown parser lands in #2.
-  const slides = source.split(/^---[ \t]*$/m).filter(part => part.trim())
+  const slides = source.split(slideBreak).filter(part => part.trim())
   const current = Math.min(selected, Math.max(0, slides.length - 1))
 
   async function open(file: File) {
@@ -114,8 +115,7 @@ function App() {
         <textarea id="source" spellCheck={false} readOnly={loading} value={source}
           placeholder="Write or paste Markdown…" onChange={e => setSource(e.target.value)}
           onSelect={({ currentTarget: field }) => {
-            const before = field.value.slice(0, field.selectionStart)
-            setSelected(before.split(/^---[ \t]*$/m).slice(0,-1).filter(s => s.trim()).length)
+            setSelected(slideAtCaret(field.value, field.selectionStart))
           }}/>
         <footer>{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</footer>
       </section>
