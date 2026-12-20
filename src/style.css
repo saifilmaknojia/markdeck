@@ -131,6 +131,20 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
 [role=status] a { color: inherit; font-weight: 600 }
 [role=status], [role=alert] { padding: 8px 20px; color: var(--ink) }
 .stage { background: var(--canvas); flex: 1 }
+.overflow-warning:not(:empty) {
+  padding: 4px 12px;
+  text-align: center;
+  background: #fff0c7;
+  color: #643b00;
+  font-size: 13px;
+}
+.overflow-badge {
+  margin-inline-start: 5px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #fff0c7;
+  color: #643b00;
+}
 .canvas {
   flex: 1;
   min-height: 0;

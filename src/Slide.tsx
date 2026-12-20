@@ -43,22 +43,24 @@ interface SlideProps {
   index: number
   cover?: string
   theme?: Theme
+  scale?: number
 }
 
-export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset] }: SlideProps) {
+export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset], scale = 1 }: SlideProps) {
   const layout = layoutFor(slide, index, Boolean(cover))
   const style = {
     backgroundImage: layout.illustrated ? 'url(' + cover + ')' : undefined,
     aspectRatio: page.width + ' / ' + page.height,
     padding: layout.y + 'cqw ' + layout.x + 'cqw ' + (page.height - layout.height - layout.y) + 'cqw',
-    fontSize: layout.bodySize + 'cqw',
+    fontSize: 'calc(' + layout.bodySize + 'cqw * var(--slide-scale))',
     textAlign: layout.align,
     justifyContent: 'safe ' + layout.vertical,
     '--slide-bg': theme.background,
     '--slide-text': theme.text,
     '--slide-accent': theme.accent,
     '--slide-font': theme.font,
-    '--heading-size': layout.headingSize + 'cqw',
+    '--slide-scale': scale,
+    '--heading-size': 'calc(' + layout.headingSize + 'cqw * var(--slide-scale))',
     '--heading-gap': layout.headingGap + 'cqw',
   }
 

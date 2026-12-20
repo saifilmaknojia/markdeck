@@ -1,5 +1,6 @@
 import { defaultPreset, presets, type Theme } from './themes.ts'
 import { needsMarker } from './listMarker.ts'
+import { measurementHeight, measurementWidth, withSlideCopies } from './slideFit.ts'
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
 import type { Nodes } from 'mdast'
@@ -10,8 +11,8 @@ import type { SlideData } from './slides'
 const pixelsPerInch = 96
 const points = 72 / pixelsPerInch
 const mono = 'Consolas'
-const width = 1280 / pixelsPerInch
-const height = 720 / pixelsPerInch
+const width = measurementWidth / pixelsPerInch
+const height = measurementHeight / pixelsPerInch
 
 function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.TextProps[] {
   switch (node.type) {
@@ -121,7 +122,7 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
         margin: code ? [19.2, 19.2, 15.36, 15.36] : 0,
         fill: code ? { color: ink } : undefined,
         bullet: bullet && !literal ? { ...bullet, indent } : undefined,
-        fit: 'shrink',
+        fit: 'none',
       })
     })
   })
@@ -145,14 +146,7 @@ export function overflowingSlides(pages: Page[]) {
 }
 
 export function measure(strip: HTMLElement): Page[] {
-  const paper = document.createElement('div')
-  paper.className = 'paper'
-  Object.assign(paper.style, { position: 'fixed', visibility: 'hidden', left: '0', top: '0', width: '1280px' })
-  document.body.append(paper)
-  try {
-    return Array.from(strip.querySelectorAll('.slide'), thumbnail => {
-      const copy = thumbnail.cloneNode(true) as HTMLElement
-      paper.replaceChildren(copy)
+  return withSlideCopies(strip, copy => {
       const origin = copy.getBoundingClientRect()
       const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,hr,.literal,li.outer-marker'), el => {
         const bounds = el.getBoundingClientRect()
@@ -170,8 +164,5 @@ export function measure(strip: HTMLElement): Page[] {
       const kind = copy.classList.contains('cover') ? 'cover' : copy.classList.contains('title') ? 'title'
         : copy.classList.contains('section') ? 'section' : 'content'
       return { kind, boxes }
-    })
-  } finally {
-    paper.remove()
-  }
+  })
 }
