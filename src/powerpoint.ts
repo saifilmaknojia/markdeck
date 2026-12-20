@@ -29,7 +29,7 @@ function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.
 
 // Match rendered blocks in document order. A nested list owns its own numbering.
 export function textBlocks(slide: SlideData) {
-  const blocks: { text: PptxGenJS.TextProps[], bullet?: { type?: 'number', numberStartAt?: number } }[] = []
+  const blocks: { text: PptxGenJS.TextProps[], rule?: boolean, bullet?: { type?: 'number', numberStartAt?: number } }[] = []
   function visit(node: Nodes) {
     if (node.type === 'list') {
       node.children.forEach((item, i) => {
@@ -45,7 +45,9 @@ export function textBlocks(slide: SlideData) {
       })
     } else if (node.type === 'blockquote') {
       node.children.forEach(visit)
-    } else if (node.type !== 'thematicBreak' && node.type !== 'definition') {
+    } else if (node.type === 'thematicBreak') {
+      blocks.push({ text: [], rule: true })
+    } else if (node.type !== 'definition') {
       blocks.push({ text: runs(node) })
     }
   }
@@ -95,13 +97,21 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string)
 
     const blocks = textBlocks(slide)
     if (blocks.length !== boxes.length) throw new Error('Unexpected slide structure')
-    blocks.forEach(({ text, bullet }, j) => {
+    blocks.forEach(({ text, bullet, rule }, j) => {
       const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code } = boxes[j]
+      if (rule) {
+        rect(x, y, w, Math.max(h, 1 / 72), '20214D')
+        return
+      }
+      // PowerPoint automatic numbering only supports start values 1 through 32767.
+      const start = bullet?.numberStartAt
+      const literal = start !== undefined && (start < 1 || start > 32767)
       const indent = bullet ? fontSize * 1.5 : 0
       // A wrapped line within a list item is a continuation, not a new bullet.
       const content = bullet ? text.flatMap(run => (run.text ?? '').split('\n').map((part, index) => ({
         text: part, options: { ...run.options, softBreakBefore: index > 0 },
       }))) : text
+      if (literal) content.unshift({ text: start + '. ', options: {} })
       out.addText(content, {
         x: x - indent / 72, y, w: w + indent / 72, h,
         objectName: heading ? 'Heading' : code ? 'Code' : 'Text',
@@ -112,7 +122,7 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string)
         // PptxGenJS 4.0.1 uses left, right, bottom, top for text boxes.
         margin: code ? [19.2, 19.2, 15.36, 15.36] : 0,
         fill: code ? { color: '20214D' } : undefined,
-        bullet: bullet ? { ...bullet, indent } : undefined,
+        bullet: bullet && !literal ? { ...bullet, indent } : undefined,
         fit: 'shrink',
       })
     })
@@ -146,7 +156,7 @@ export function measure(strip: HTMLElement): Page[] {
       const copy = thumbnail.cloneNode(true) as HTMLElement
       paper.replaceChildren(copy)
       const origin = copy.getBoundingClientRect()
-      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,.literal,li.outer-marker'), el => {
+      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,hr,.literal,li.outer-marker'), el => {
         const bounds = el.getBoundingClientRect()
         const style = getComputedStyle(el)
         return {

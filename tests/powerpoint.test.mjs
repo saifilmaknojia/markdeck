@@ -112,3 +112,16 @@ test('a nested bullet preserves its outer number', async t => {
     assert.match(xml, /<a:t>Nested<\/a:t>/)
   }
 })
+
+// Empty items and nonstandard starts should not disappear or be renumbered to one.
+test('empty markers and zero-based numbering survive export', async () => {
+  const [empty, zero] = await exportSlides('-\n\n---\n0. Start')
+  assert.match(empty, /<a:buChar/)
+  assert.match(zero, /<a:t>0\. <\/a:t>/)
+})
+
+// Only --- splits slides. Other Markdown rules should become a visible shape.
+test('a horizontal rule adds a shape to the current content slide', async () => {
+  const [xml] = await exportSlides('Before\n\n***\n\nAfter')
+  assert.equal(xml.match(/<p:sp>/g)?.length, 4)
+})

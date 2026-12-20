@@ -5,5 +5,5 @@ import type { ListItem, Nodes } from 'mdast'
 export function needsMarker(item: ListItem) {
   let first: Nodes | undefined = item.children[0]
   while (first?.type === 'blockquote') first = first.children[0]
-  return first?.type === 'list'
+  return !first || first.type === 'list' || first.type === 'thematicBreak'
 }
