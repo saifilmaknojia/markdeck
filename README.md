@@ -8,14 +8,16 @@ Your content stays in your browser. Refreshing resets the sample deck.
 
 ## Status
 
-The editor includes a basic text preview and slide thumbnails. Full Markdown
-parsing (including fenced code), fullscreen and PowerPoint export are planned.
+The preview and thumbnails support headings, paragraphs, lists, bold, italic
+and fenced code. A line of `---` inside code stays on the same slide.
+Fullscreen and PowerPoint export are planned.
 See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Amvp) for progress.
 
 ## Run locally
 
 With Node.js 26 and npm, run `npm ci` once, then `npm run dev` and open
-the local address Vite prints. Use `npm run build` to type-check and build.
+the local address Vite prints. Run `npm test` for the parser and cursor checks
+and `npm run build` to type-check and build.
 
 - [Product requirements and sample deck](PROJECT.md)
 - [Development workflow](AGENTS.md)

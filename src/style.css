@@ -20,14 +20,14 @@
   --line: #333640;
   --canvas: #101115;
 }
-header, h1, label, button, .bar, nav {
+header, header h1, label, button, .bar, nav {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 header, .editor .bar { border-bottom: 1px solid var(--line) }
 header { padding: 13px 22px }
-h1 { font-size: 20px; letter-spacing: -.8px; margin: 0 }
+header h1 { font-size: 20px; letter-spacing: -.8px; margin: 0 }
 .filename { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--soft) }
 .filename::before { content: '/'; margin: 0 16px 0 8px }
 button {
@@ -90,7 +90,13 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
   overflow-wrap: anywhere;
   overflow: auto;
 }
-.slide strong { display: block; font: 600 6.5cqw/1.1 Georgia, serif; letter-spacing: -.3cqw; margin-bottom: 4cqw }
+.slide :is(p, ul, ol, pre, li) { margin: 0 }
+.slide :is(ul, ol) { padding-inline-start: 1.5em }
+.slide > * + * { margin-top: 1.4cqw }
+.slide pre { background: #20214d; color: #fff; padding: 2cqw; overflow: auto; font-size: .85em }
+.slide code { font-family: ui-monospace, monospace }
+.slide :is(h1,h2,h3,h4,h5,h6) { margin: 0 0 2cqw; font-size: 1.3em }
+.slide > :is(h1,h2,h3,h4,h5,h6):first-child { display: block; font: 600 6.5cqw/1.1 Georgia, serif; letter-spacing: -.3cqw; margin-bottom: 4cqw }
 .cover {
   background: radial-gradient(circle at 78% 22cqw, #ff8955 10.7cqw, transparent 10.9cqw) #fff3db;
   box-shadow: none;
@@ -98,19 +104,19 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
   display: flex;
   flex-direction: column;
 }
-.cover > * { margin-inline: 7%; flex-shrink: 0 }
+.slide.cover > * { margin-inline: 7%; flex-shrink: 0 }
 /* Keep the landscape below the copy, even when a long title wraps. */
 .cover::after {
   content: '';
   flex: 1 0 24cqw;
   background: url('./desert.svg') center bottom / 100% 100% no-repeat;
 }
-.cover strong { font-size: 8.8cqw; letter-spacing: -.45cqw; margin-bottom: 2cqw }
+.slide.cover > h1:first-child { font-size: 8.8cqw; letter-spacing: -.45cqw; margin-bottom: 2cqw }
 nav { gap: 16px; overflow-x: auto; padding: 24px 5%; flex-shrink: 0 }
 nav button { flex: 0 0 min(21%, 145px); padding: 0; display: block }
 nav button:first-child { margin-left: auto }
 nav button:last-child { margin-right: auto }
-nav .slide { overflow: hidden; pointer-events: none }
+nav .slide pre, nav .slide { overflow: hidden; pointer-events: none }
 nav [aria-pressed=true] { outline: 2px solid #726eff; outline-offset: 3px }
 nav button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px }
 @media (max-width: 700px) {

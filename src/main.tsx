@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import './style.css'
-import { slideForSelection, slideBreak } from './slides'
+import { Slide } from './Slide'
+import { parseSlides, selectionCaret, slideAtCaret } from './slides'
 
 const sample = `# Field notes
 A weekend in the high desert
@@ -10,8 +11,8 @@ A weekend in the high desert
 
 ## The route
 
-- Sunrise at Keys View
-- Hike through Hidden Valley
+- **Sunrise** at Keys View
+- Hike through *Hidden Valley*
 - Sunset at Cap Rock
 
 ---
@@ -45,26 +46,17 @@ function Icon({ name }: { name: keyof typeof icons }) {
   </svg>
 }
 
-function Slide({ text }: { text: string }) {
-  const [first, ...body] = text.trim().split('\n')
-  const cover = /^# /.test(first)
-  return <div className={cover ? 'slide cover' : 'slide'}>
-    <strong>{first.replace(/^#+ +/, '')}</strong>
-    <div>{body.join('\n').trim().replace(/^- /gm, '•  ')}</div>
-  </div>
-}
-
 function App() {
   const [dark, setDark] = useState(false)
   const [source, setSource] = useState(sample)
   const [filename, setFilename] = useState('field-notes.md')
-  const [selected, setSelected] = useState(0)
+  const [selection, setSelection] = useState<{ slide: number } | { caret: number }>({ slide: 0 })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
-  // Temporary plain-text preview until the shared Markdown parser lands in #2.
-  const slides = source.split(slideBreak).filter(part => part.trim())
+  const slides = useMemo(() => parseSlides(source), [source])
+  const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))
 
   async function open(file: File) {
@@ -78,7 +70,7 @@ function App() {
       const text = await file.text()
       setSource(text.replace(/\r\n?/g, '\n'))
       setFilename(file.name)
-      setSelected(0)
+      setSelection({ slide: 0 })
       setError('')
     } catch {
       setError('Unable to read this file. Try another Markdown file.')
@@ -117,26 +109,26 @@ function App() {
           onChange={({ currentTarget: field }) => {
             setSource(field.value)
             // Forward Delete can change slide boundaries without moving the caret.
-            setSelected(slideForSelection(field))
+            setSelection({ caret: selectionCaret(field) })
           }}
           onSelect={({ currentTarget: field }) => {
-            setSelected(slideForSelection(field))
+            setSelection({ caret: selectionCaret(field) })
           }}/>
         <footer>{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</footer>
       </section>
       <section className="stage" aria-label="Slide preview">
         <div className="bar">
           <span>Preview</span>
-          <button aria-label="Previous slide" disabled={!current} onClick={() => setSelected(current-1)}><Icon name="prev"/></button>
+          <button aria-label="Previous slide" disabled={!current} onClick={() => setSelection({ slide: current-1 })}><Icon name="prev"/></button>
           <span aria-live="polite">{slides.length ? current+1 : 0} / {slides.length}</span>
-          <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => setSelected(current+1)}><Icon name="next"/></button>
+          <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => setSelection({ slide: current+1 })}><Icon name="next"/></button>
         </div>
         <div className="canvas">
-          {slides.length ? <div className="paper"><Slide key={current} text={slides[current]}/></div> : 'Start typing to preview your first slide.'}
+          {slides.length ? <div className="paper"><Slide key={current} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
         </div>
         <nav aria-label="Slides">
           {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
-            onClick={() => setSelected(i)}><Slide text={slide}/></button>)}
+            onClick={() => setSelection({ slide: i })}><Slide slide={slide}/></button>)}
         </nav>
       </section>
     </main>
