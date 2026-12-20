@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { measureSlideFits, slideFitKey, type SlideFit } from './slideFit'
 import './style.css'
 import { Divider, initialSplit } from './Divider'
 import { ThemeMenu } from './ThemeMenu'
@@ -33,6 +34,8 @@ function Icon({ name }: { name: keyof typeof icons }) {
 
 function App() {
   const [theme, setTheme] = useState(presets[defaultPreset])
+  const [fits, setFits] = useState<SlideFit[]>([])
+  const fitCache = useRef(new Map<string, SlideFit>())
   const [dark, setDark] = useState(false)
   const [source, setSource] = useState(sample)
   const [filename, setFilename] = useState('field-notes.md')
@@ -56,6 +59,13 @@ function App() {
   // Artwork belongs only to the bundled example with unmodified preset colors.
   const preset = source === sample && presetNames.find(name => matchesPreset(theme, name))
   const cover = preset ? 'data:image/svg+xml;base64,' + btoa(artwork[preset]) : ''
+
+  useLayoutEffect(() => {
+    if (!strip.current) return
+    const keys = slides.map((slide, index) => slideFitKey(slide, index, theme.font, Boolean(cover)))
+    fitCache.current = measureSlideFits(strip.current, keys, fitCache.current)
+    setFits(keys.map(key => fitCache.current.get(key)!))
+  }, [slides, theme, cover])
 
   // Scroll only the filmstrip, without moving the page or stealing editor focus.
   useEffect(() => {
@@ -110,8 +120,12 @@ function App() {
       const { measure, overflowingSlides, presentation, pptxFile } = await import('./powerpoint')
       const pages = measure(strip.current!)
       const overflow = overflowingSlides(pages)
+      fits.forEach((fit, index) => {
+        if (fit.overflows && !overflow.includes(index + 1)) overflow.push(index + 1)
+      })
+      overflow.sort((a, b) => a - b)
       if (overflow.length && !window.confirm(
-        'Content extends beyond the slide edge on slides ' + overflow.join(', ') + '. Export anyway?'
+        'Content may extend beyond the slide edge on slides ' + overflow.join(', ') + '. Export anyway?'
       )) return
       const deck = presentation(slides, pages, cover, theme)
       setDownloadUrl(URL.createObjectURL(await pptxFile(deck)))
@@ -203,13 +217,16 @@ function App() {
           <span aria-live="polite">{slides.length ? current+1 : 0} / {slides.length}</span>
           <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => navigate(current + 1)}><Icon name="next"/></button>
         </div>
+        <div className="overflow-warning" aria-live="polite">
+          {fits[current]?.overflows && 'Content doesn’t fit. Scroll to see the rest or shorten this slide.'}
+        </div>
         <div className="canvas" ref={preview} tabIndex={0} role="group"
           aria-label="Preview, use left and right arrows to change slides"
           onClick={event => event.currentTarget.focus({ preventScroll: true })}>
-          {slides.length ? <div className="paper"><Slide key={current} index={current} cover={cover} theme={theme} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
+          {slides.length ? <div className="paper"><Slide key={current} index={current} cover={cover} theme={theme} slide={slides[current]} scale={fits[current]?.scale}/></div> : 'Start typing to preview your first slide.'}
         </div>
         <nav ref={strip} aria-label="Slides">
-          {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
+          {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}${fits[i]?.overflows ? ', content overflow' : ''}`} aria-pressed={i===current}
             title="Double-click or press Shift+Enter to edit this slide"
             aria-keyshortcuts="Shift+Enter"
             onKeyDown={event => {
@@ -223,8 +240,8 @@ function App() {
               setSelection({ slide: i })
             }}
             onDoubleClick={() => editSlide(i)}>
-            <Slide slide={slide} index={i} cover={cover} theme={theme}/>
-            <span>{i + 1}</span>
+            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale}/>
+            <span>{i + 1}{fits[i]?.overflows && <strong className="overflow-badge" aria-hidden="true">!</strong>}</span>
           </button>)}
         </nav>
       </section>
