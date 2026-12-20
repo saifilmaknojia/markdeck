@@ -1,3 +1,5 @@
+import type { SlideData } from './slides'
+
 export const measurementWidth = 1280
 export const measurementHeight = 720
 
@@ -14,7 +16,7 @@ export function fitSlide(overflowsAt: (scale: number) => boolean): SlideFit {
 }
 
 // A fixed canvas keeps the result independent of the editor divider and window size.
-export function withSlideCopies<T>(strip: HTMLElement, read: (slide: HTMLElement) => T): T[] {
+export function withSlideCopies<T>(slides: Iterable<Element>, read: (slide: HTMLElement) => T): T[] {
   const paper = document.createElement('div')
   paper.className = 'paper'
   Object.assign(paper.style, {
@@ -22,7 +24,7 @@ export function withSlideCopies<T>(strip: HTMLElement, read: (slide: HTMLElement
   })
   document.body.append(paper)
   try {
-    return Array.from(strip.querySelectorAll('.slide'), thumbnail => {
+    return Array.from(slides, thumbnail => {
       const copy = thumbnail.cloneNode(true) as HTMLElement
       paper.replaceChildren(copy)
       return read(copy)
@@ -32,10 +34,20 @@ export function withSlideCopies<T>(strip: HTMLElement, read: (slide: HTMLElement
   }
 }
 
-export function measureSlideFit(strip: HTMLElement): SlideFit[] {
-  return withSlideCopies(strip, slide => fitSlide(scale => {
+export function slideFitKey(slide: SlideData, index: number, font: string, cover: boolean) {
+  // Source offsets change when earlier slides are edited, but don't affect layout.
+  return JSON.stringify([index === 0, cover && index === 0, font, slide.blocks],
+    (key, value) => key === 'position' ? undefined : value)
+}
+
+export function measureSlideFits(strip: HTMLElement, keys: string[], previous: ReadonlyMap<string, SlideFit>) {
+  const thumbnails = strip.querySelectorAll('.slide')
+  const missing = keys.flatMap((key, index) => previous.has(key) ? [] : [index])
+  const measured = missing.length ? withSlideCopies(missing.map(index => thumbnails[index]), slide => fitSlide(scale => {
     slide.style.setProperty('--slide-scale', String(scale))
     return [slide, ...slide.querySelectorAll('pre')].some(element =>
       element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1)
-  }))
+  })) : []
+  let nextMeasurement = 0
+  return new Map(keys.map(key => [key, previous.get(key) ?? measured[nextMeasurement++]]))
 }

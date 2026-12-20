@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { measureSlideFit, type SlideFit } from './slideFit'
+import { measureSlideFits, slideFitKey, type SlideFit } from './slideFit'
 import './style.css'
 import { Divider, initialSplit } from './Divider'
 import { ThemeMenu } from './ThemeMenu'
@@ -35,6 +35,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 function App() {
   const [theme, setTheme] = useState(presets[defaultPreset])
   const [fits, setFits] = useState<SlideFit[]>([])
+  const fitCache = useRef(new Map<string, SlideFit>())
   const [dark, setDark] = useState(false)
   const [source, setSource] = useState(sample)
   const [filename, setFilename] = useState('field-notes.md')
@@ -60,7 +61,10 @@ function App() {
   const cover = preset ? 'data:image/svg+xml;base64,' + btoa(artwork[preset]) : ''
 
   useLayoutEffect(() => {
-    if (strip.current) setFits(measureSlideFit(strip.current))
+    if (!strip.current) return
+    const keys = slides.map((slide, index) => slideFitKey(slide, index, theme.font, Boolean(cover)))
+    fitCache.current = measureSlideFits(strip.current, keys, fitCache.current)
+    setFits(keys.map(key => fitCache.current.get(key)!))
   }, [slides, theme, cover])
 
   // Scroll only the filmstrip, without moving the page or stealing editor focus.

@@ -146,7 +146,7 @@ export function overflowingSlides(pages: Page[]) {
 }
 
 export function measure(strip: HTMLElement): Page[] {
-  return withSlideCopies(strip, copy => {
+  return withSlideCopies(strip.querySelectorAll('.slide'), copy => {
       const origin = copy.getBoundingClientRect()
       const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,hr,.literal,li.outer-marker'), el => {
         const bounds = el.getBoundingClientRect()
