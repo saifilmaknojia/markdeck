@@ -1,19 +1,54 @@
-export const slideBreak = /^---[ \t]*$/gm
+import type { RootContent } from 'mdast'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 
-export function slideForSelection(field: Pick<HTMLTextAreaElement,
-  'value' | 'selectionStart' | 'selectionEnd' | 'selectionDirection'>) {
-  const caret = field.selectionDirection === 'backward' ? field.selectionStart : field.selectionEnd
-  return slideAtCaret(field.value, caret)
+const parser = unified().use(remarkParse)
+
+export interface SlideData {
+  /** Editor offset immediately after the preceding separator, or zero at the start. */
+  start: number
+  blocks: RootContent[]
 }
 
-export function slideAtCaret(source: string, caret: number) {
+// Inspect only top-level blocks. Nested lists, quotes and code own their contents.
+export function parseSlides(source: string): SlideData[] {
+  const slides: SlideData[] = []
+  let blocks: RootContent[] = []
   let start = 0
-  let index = 0
-  // Match whole lines before comparing offsets so a partial line can't become a break.
-  for (const match of source.matchAll(slideBreak)) {
-    if (match.index + 3 > caret) break
-    if (source.slice(start, match.index).trim()) index++
-    start = match.index + match[0].length
+
+  for (const block of parser.parse(source).children) {
+    if (block.type === 'definition') continue
+    if (block.type === 'thematicBreak' || (block.type === 'heading' && block.depth === 2)) {
+      const end = block.position!.end.offset!
+      let lineStart = end
+      while (lineStart > 0 && source[lineStart - 1] !== '\n' && source[lineStart - 1] !== '\r') {
+        lineStart--
+      }
+      const line = source.slice(lineStart, end)
+      if (/^ {0,3}---[ \t]*$/.test(line)) {
+        // Markdown treats "text" immediately above --- as a Setext heading.
+        // MarkDeck keeps the text as a paragraph and uses the underline as a break.
+        if (block.type === 'heading') blocks.push({ type: 'paragraph', children: block.children })
+        if (blocks.length) slides.push({ start, blocks })
+        blocks = []
+        start = lineStart + line.indexOf('---') + 3
+        continue
+      }
+    }
+    blocks.push(block)
   }
-  return index
+  if (blocks.length) slides.push({ start, blocks })
+  return slides
+}
+
+/** Return the last slide starting at or before the cursor, clamped to index zero. */
+export function slideAtCaret(slides: SlideData[], caret: number) {
+  const next = slides.findIndex(slide => slide.start > caret)
+  return Math.max(0, (next === -1 ? slides.length : next) - 1)
+}
+
+/** A backward selection moves the cursor to the lower of the two offsets. */
+export function selectionCaret(field: Pick<HTMLTextAreaElement,
+  'selectionStart' | 'selectionEnd' | 'selectionDirection'>) {
+  return field.selectionDirection === 'backward' ? field.selectionStart : field.selectionEnd
 }
