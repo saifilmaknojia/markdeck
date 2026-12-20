@@ -26,6 +26,13 @@ or dependency changes first. Handle routine implementation decisions directly.
 - If delegation is unavailable, perform the checks locally and say so.
   Investigate findings, fix confirmed defects and rerun affected checks.
 
+## Overnight tasks
+
+For unattended overnight work on a local Mac, start `caffeinate -i -t 7200`
+in the background and track its PID. Stop only that process when the task
+finishes, fails or is cancelled. Let the two-hour limit expire without renewal.
+Skip this for interactive sessions and cloud tasks.
+
 ## GitHub
 
 - Start from current main on codex/<issue>-<topic> or codex/<topic>.
