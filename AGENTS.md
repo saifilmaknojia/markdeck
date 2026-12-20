@@ -31,13 +31,14 @@ or dependency changes first. Handle routine implementation decisions directly.
 - Start from current main on codex/<issue>-<topic> or codex/<topic>.
 - Keep PRs focused. Link relevant issues, summarize checks and include
   screenshots for visible changes. Group speculative ideas in the backlog.
-- Reply inline before resolving review threads. Credit "Fixed by Codex"
-  with the commit and checks, or "Responded by Codex" with the rationale.
+- Reply inline before resolving review threads. Start with **Fixed by Codex:**
+  and the commit and checks, or **Responded by Codex:** and the rationale.
   Check for automatic Copilot review before requesting review or re-review.
-- Use descriptive commits. Open ready PRs signed "Written by Codex" by default.
+- Use descriptive commits. Open ready PRs by default. Start with **Written by Codex:**
+  and a plain-language summary of what changed for the user. List every changed
+  file with one short explanation each. Include checks and the linked issue.
   Share the preview and a short guide to changed files and one useful lesson.
-  Merge only with user
-  authorization, always by squash. Never force-push main.
+  Merge only with user authorization, always by squash. Never force-push main.
 - Keep the human contributor as primary author. For Codex-assisted commits,
   including the final squash, add this trailer exactly once after a blank line.
   Omit it for entirely human work.
@@ -46,5 +47,5 @@ or dependency changes first. Handle routine implementation decisions directly.
 Co-authored-by: Codex <267193182+codex@users.noreply.github.com>
 ```
 
-Keep updates brief. Lead with the outcome, checks, remaining risks and any
+Minimize token use, including tool output. Lead with the outcome, checks, risks and any
 decision the user needs to make. Skip repeated plans and raw logs.

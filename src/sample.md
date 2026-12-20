@@ -17,16 +17,18 @@ The desert cools quickly after sunset.
 
 - Water and snacks
 - A paper map
-- An extra layer
+- A GPS with an offline `.gpx` route
 
 ---
 
 ## Trail log
 
-Use `---` between entries.
-
 ```yaml
 trail: Hidden Valley
+distance_mi: 1
+gear: [water, map]
 ---
 trail: Cap Rock
+distance_mi: 0.4
+gear: [camera, tripod]
 ```
