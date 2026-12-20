@@ -5,6 +5,7 @@ import { unified } from 'unified'
 const parser = unified().use(remarkParse)
 
 export interface SlideData {
+  /** Editor offset immediately after the preceding separator, or zero at the start. */
   start: number
   blocks: RootContent[]
 }
@@ -40,11 +41,13 @@ export function parseSlides(source: string): SlideData[] {
   return slides
 }
 
+/** Return the last slide starting at or before the cursor, clamped to index zero. */
 export function slideAtCaret(slides: SlideData[], caret: number) {
   const next = slides.findIndex(slide => slide.start > caret)
   return Math.max(0, (next === -1 ? slides.length : next) - 1)
 }
 
+/** A backward selection moves the cursor to the lower of the two offsets. */
 export function selectionCaret(field: Pick<HTMLTextAreaElement,
   'selectionStart' | 'selectionEnd' | 'selectionDirection'>) {
   return field.selectionDirection === 'backward' ? field.selectionStart : field.selectionEnd

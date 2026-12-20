@@ -19,5 +19,24 @@ With Node.js 26 and npm, run `npm ci` once, then `npm run dev` and open
 the local address Vite prints. Run `npm test` for the parser and cursor checks
 and `npm run build` to type-check and build.
 
+## Follow an edit through the code
+
+1. [main.tsx](src/main.tsx) imports [sample.md](src/sample.md) with Vite's
+   `?raw` suffix, which reads the file as text. Typing or opening a local
+   file updates the same React state. Refreshing discards those edits.
+2. [slides.ts](src/slides.ts) uses Remark to turn the text into a tree of
+   headings, paragraphs, lists and other Markdown blocks. It groups those
+   blocks into slides and records where each slide begins in the editor.
+3. [Slide.tsx](src/Slide.tsx) renders the blocks for both the preview and
+   thumbnails. For example, a `strong` node becomes bold text. Code blocks
+   keep their language tag for future highlighting.
+4. [style.css](src/style.css) sets layout, colors and fonts. Slide text
+   scales with the width of each preview or thumbnail using `cqw` units.
+
+Try moving the `---` on the last slide outside its code fence. Watch the
+slide count change. [The tests](tests/slides.test.mjs) check this distinction.
+[GitHub Actions](.github/workflows/ci.yml) installs locked dependencies,
+runs the tests and builds the app on pull requests and pushes to main.
+
 - [Product requirements and sample deck](PROJECT.md)
 - [Development workflow](AGENTS.md)

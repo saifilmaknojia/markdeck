@@ -3,31 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import './style.css'
 import { Slide } from './Slide'
 import { parseSlides, selectionCaret, slideAtCaret } from './slides'
-
-const sample = `# Field notes
-A weekend in the high desert
-
----
-
-## The route
-
-- **Sunrise** at Keys View
-- Hike through *Hidden Valley*
-- Sunset at Cap Rock
-
----
-
-## What to pack
-
-- Water and snacks
-- A paper map
-- An extra layer
-
----
-
-## After dark
-
-Look up for the Milky Way.`
+import sample from './sample.md?raw'
 
 const icons = {
   moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
@@ -55,6 +31,7 @@ function App() {
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
+  // Reuse the parsed deck when only the cursor, selected slide or theme changes.
   const slides = useMemo(() => parseSlides(source), [source])
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))

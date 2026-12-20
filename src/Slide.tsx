@@ -2,6 +2,7 @@ import type { Nodes } from 'mdast'
 import { Fragment, type ReactNode } from 'react'
 import type { SlideData } from './slides'
 
+// Render children recursively so a list item can contain a paragraph with bold text.
 function renderBlock(node: Nodes): ReactNode {
   const content = 'children' in node
     ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child)}</Fragment>)
