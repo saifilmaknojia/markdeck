@@ -1,6 +1,7 @@
 import type { Nodes } from 'mdast'
 import { Fragment, type ReactNode } from 'react'
 import type { SlideData } from './slides'
+import { layoutFor, page } from './layout'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
 function renderBlock(node: Nodes): ReactNode {
@@ -33,10 +34,25 @@ function renderBlock(node: Nodes): ReactNode {
   }
 }
 
-export function Slide({ slide }: { slide: SlideData }) {
-  const first = slide.blocks[0]
-  const cover = first.type === 'heading' && first.depth === 1
-  return <div className={cover ? 'slide cover' : 'slide'}>
+interface SlideProps {
+  slide: SlideData
+  index: number
+  sample: boolean
+}
+
+export function Slide({ slide, index, sample }: SlideProps) {
+  const layout = layoutFor(slide, index, sample)
+  const style = {
+    aspectRatio: page.width + ' / ' + page.height,
+    padding: layout.y + 'cqw ' + layout.x + 'cqw ' + (page.height - layout.height - layout.y) + 'cqw',
+    fontSize: layout.bodySize + 'cqw',
+    textAlign: layout.align,
+    justifyContent: 'safe ' + layout.vertical,
+    '--heading-size': layout.headingSize + 'cqw',
+    '--heading-gap': layout.headingGap + 'cqw',
+  }
+
+  return <div className={'slide ' + (layout.desert ? 'cover' : layout.kind)} style={style}>
     {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block)}</Fragment>)}
   </div>
 }

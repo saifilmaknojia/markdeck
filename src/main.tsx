@@ -1,8 +1,9 @@
 import { createRoot } from 'react-dom/client'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './style.css'
+import { Divider, initialSplit } from './Divider'
 import { Slide } from './Slide'
-import { parseSlides, selectionCaret, slideAtCaret } from './slides'
+import { contentStart, parseSlides, selectionCaret, slideAtCaret } from './slides'
 import sample from './sample.md?raw'
 
 const icons = {
@@ -29,12 +30,49 @@ function App() {
   const [selection, setSelection] = useState<{ slide: number } | { caret: number }>({ slide: 0 })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [split, setSplit] = useState(initialSplit)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const strip = useRef<HTMLElement>(null)
+  const preview = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
   // Reuse the parsed deck when only the cursor, selected slide or theme changes.
   const slides = useMemo(() => parseSlides(source), [source])
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))
+
+  const showDesert = source === sample
+
+  // Scroll only the filmstrip, without moving the page or stealing editor focus.
+  useEffect(() => {
+    const nav = strip.current
+    const thumb = nav?.children[current]
+    if (!nav || !thumb) return
+    const bounds = nav.getBoundingClientRect()
+    const rect = thumb.getBoundingClientRect()
+    if (rect.left < bounds.left + 6) nav.scrollLeft += rect.left - bounds.left - 6
+    else if (rect.right > bounds.right - 6) nav.scrollLeft += rect.right - bounds.right + 6
+  }, [current, slides.length, split])
+
+  function editSlide(index: number) {
+    const field = editor.current!
+    const offset = contentStart(slides[index])
+    field.setSelectionRange(offset, offset)
+    field.focus()
+    setSelection({ caret: offset })
+  }
+
+  function navigate(index: number) {
+    if (index < 0 || index >= slides.length) return
+    setSelection({ slide: index })
+    // Keep keyboard focus off a navigation button that might become disabled.
+    if (strip.current?.contains(document.activeElement)) {
+      const target = strip.current.children[index] as HTMLButtonElement
+      target.focus({ preventScroll: true })
+    } else {
+      preview.current?.focus({ preventScroll: true })
+    }
+  }
 
   async function open(file: File) {
     if (!/\.md$/i.test(file.name)) {
@@ -70,7 +108,7 @@ function App() {
       </button>
     </header>
     <main>
-      <section className="editor" aria-label="Editor">
+      <section id="editor" className="editor" style={{ flexBasis: split + '%' }} aria-label="Editor">
         <div className="bar">
           <label htmlFor="source"><Icon name="file"/>Markdown</label>
           <input ref={input} hidden type="file" accept=".md" onChange={event => {
@@ -81,7 +119,7 @@ function App() {
           <button disabled={loading} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
         </div>
         {error && <div role="alert">{error}</div>}
-        <textarea id="source" spellCheck={false} readOnly={loading} value={source}
+        <textarea ref={editor} id="source" spellCheck={false} readOnly={loading} value={source}
           placeholder="Write or paste Markdown…"
           onChange={({ currentTarget: field }) => {
             setSource(field.value)
@@ -93,19 +131,35 @@ function App() {
           }}/>
         <footer>{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</footer>
       </section>
-      <section className="stage" aria-label="Slide preview">
+      <Divider percent={split} resize={setSplit}/>
+      <section className="stage" aria-label="Slide preview" onKeyDown={event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        event.preventDefault()
+        navigate(current + (event.key === 'ArrowLeft' ? -1 : 1))
+      }}>
         <div className="bar">
           <span>Preview</span>
-          <button aria-label="Previous slide" disabled={!current} onClick={() => setSelection({ slide: current-1 })}><Icon name="prev"/></button>
+          <button aria-label="Previous slide" disabled={!current} onClick={() => navigate(current - 1)}><Icon name="prev"/></button>
           <span aria-live="polite">{slides.length ? current+1 : 0} / {slides.length}</span>
-          <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => setSelection({ slide: current+1 })}><Icon name="next"/></button>
+          <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => navigate(current + 1)}><Icon name="next"/></button>
         </div>
-        <div className="canvas">
-          {slides.length ? <div className="paper"><Slide key={current} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
+        <div className="canvas" ref={preview} tabIndex={0} role="group"
+          aria-label="Preview, use left and right arrows to change slides"
+          onClick={event => event.currentTarget.focus({ preventScroll: true })}>
+          {slides.length ? <div className="paper"><Slide key={current} index={current} sample={showDesert} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
         </div>
-        <nav aria-label="Slides">
+        <nav ref={strip} aria-label="Slides">
           {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
-            onClick={() => setSelection({ slide: i })}><Slide slide={slide}/></button>)}
+            title="Double-click to edit this slide"
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true })
+              setSelection({ slide: i })
+            }}
+            onDoubleClick={() => editSlide(i)}>
+            <Slide slide={slide} index={i} sample={showDesert}/>
+            <span>{i + 1}</span>
+          </button>)}
         </nav>
       </section>
     </main>
