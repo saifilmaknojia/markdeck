@@ -53,6 +53,8 @@ export const Slide = memo(function Slide({ slide, index, sample }: SlideProps) {
   }
 
   return <div className={'slide ' + (layout.desert ? 'cover' : layout.kind)} style={style}>
-    {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block)}</Fragment>)}
+    {slide.blocks.map((block, i) => block.type === 'html'
+      ? <div key={i} className="literal">{block.value}</div>
+      : <Fragment key={i}>{renderBlock(block)}</Fragment>)}
   </div>
 })

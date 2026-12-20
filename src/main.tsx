@@ -4,6 +4,7 @@ import './style.css'
 import { Divider, initialSplit } from './Divider'
 import { Slide } from './Slide'
 import { contentStart, parseSlides, selectionCaret, slideAtCaret } from './slides'
+import desert from './desert.svg?raw'
 import sample from './sample.md?raw'
 
 const icons = {
@@ -29,6 +30,7 @@ function App() {
   const [filename, setFilename] = useState('field-notes.md')
   const [selection, setSelection] = useState<{ slide: number } | { caret: number }>({ slide: 0 })
   const [error, setError] = useState('')
+  const [exporting, setExporting] = useState(false)
   const [loading, setLoading] = useState(false)
   const [split, setSplit] = useState(initialSplit)
   const editor = useRef<HTMLTextAreaElement>(null)
@@ -80,6 +82,30 @@ function App() {
     }
   }
 
+  async function download() {
+    setExporting(true)
+    setError('')
+    try {
+      // Load the PowerPoint library only when the user requests a download.
+      const { measure, overflowingSlides, presentation, pptxFile } = await import('./powerpoint')
+      const pages = measure(strip.current!)
+      const overflow = overflowingSlides(pages)
+      if (overflow.length && !window.confirm(
+        'Content extends beyond the slide edge on slides ' + overflow.join(', ') + '. Export anyway?'
+      )) return
+      const deck = presentation(slides, pages, 'data:image/svg+xml;base64,' + btoa(desert))
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(await pptxFile(deck))
+      link.download = filename.replace(/\.md$/i, '') + '.pptx'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    } catch {
+      setError('Could not export this presentation. Your Markdown is unchanged.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function open(file: File) {
     if (!/\.md$/i.test(file.name)) {
       setError('Choose a Markdown (.md) file.')
@@ -109,8 +135,8 @@ function App() {
       <span className="filename" title={filename}>{filename}</span>
       <button className="mode" aria-label={dark ? 'Use light mode' : 'Use dark mode'}
         onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/></button>
-      <button className="export" disabled title="PowerPoint export is planned for issue #4">
-        <Icon name="download"/>Export
+      <button className="export" disabled={!slides.length || loading || exporting} onClick={download}>
+        <Icon name="download"/>{exporting ? 'Exporting…' : 'Export'}
       </button>
     </header>
     <main>
@@ -122,10 +148,10 @@ function App() {
             event.target.value = ''
             if (file) void open(file)
           }}/>
-          <button disabled={loading} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
+          <button disabled={loading || exporting} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
         </div>
         {error && <div role="alert">{error}</div>}
-        <textarea ref={editor} id="source" spellCheck={false} readOnly={loading} value={source}
+        <textarea ref={editor} id="source" spellCheck={false} readOnly={loading || exporting} value={source}
           placeholder="Write or paste Markdown…"
           onChange={({ currentTarget: field }) => {
             setSource(field.value)
