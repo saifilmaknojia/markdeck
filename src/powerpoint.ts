@@ -33,6 +33,8 @@ export function textBlocks(slide: SlideData) {
     if (node.type === 'list') {
       node.children.forEach((item, i) => {
         const first = blocks.length
+        // A nested list uses its own bullet. Give the parent a separate editable marker.
+        if (item.children[0]?.type === 'list') blocks.push({ text: [{ text: '\u00a0' }] })
         item.children.forEach(visit)
         if (blocks[first] && !blocks[first].bullet) {
           blocks[first].bullet = node.ordered
@@ -143,12 +145,13 @@ export function measure(strip: HTMLElement): Page[] {
       const copy = thumbnail.cloneNode(true) as HTMLElement
       paper.replaceChildren(copy)
       const origin = copy.getBoundingClientRect()
-      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,.literal'), el => {
+      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,.literal,li:has(> :is(ol,ul):first-child)'), el => {
         const bounds = el.getBoundingClientRect()
         const style = getComputedStyle(el)
         return {
           x: (bounds.x - origin.x) / pixelsPerInch, y: (bounds.y - origin.y) / pixelsPerInch,
-          w: bounds.width / pixelsPerInch, h: bounds.height / pixelsPerInch,
+          w: bounds.width / pixelsPerInch,
+          h: (el.matches('li') ? parseFloat(style.lineHeight) : bounds.height) / pixelsPerInch,
           fontSize: parseFloat(style.fontSize) * points, lineSpacing: parseFloat(style.lineHeight) * points,
           fontFace: style.fontFamily.split(',')[0].trim().replace(/["']/g, ''),
           charSpacing: (parseFloat(style.letterSpacing) || 0) * points,

@@ -93,3 +93,11 @@ test('code padding is 19.2pt horizontally and 15.36pt vertically', async () => {
   for (const side of ['l', 'r']) assert.ok(xml.includes(side + 'Ins="243840"'))
   for (const side of ['t', 'b']) assert.ok(xml.includes(side + 'Ins="195072"'))
 })
+
+// A list item starting with another list needs two independent editable markers.
+test('a nested bullet preserves its outer number', async () => {
+  const [xml] = await exportSlides('3. - Nested')
+  assert.match(xml, /<a:buAutoNum [^>]*startAt="3"/)
+  assert.match(xml, /<a:buChar/)
+  assert.match(xml, /<a:t>Nested<\/a:t>/)
+})
