@@ -30,6 +30,8 @@ function App() {
   const [filename, setFilename] = useState('field-notes.md')
   const [selection, setSelection] = useState<{ slide: number } | { caret: number }>({ slide: 0 })
   const [error, setError] = useState('')
+  const [downloadUrl, setDownloadUrl] = useState('')
+  const fileLink = useRef<HTMLAnchorElement>(null)
   const [exporting, setExporting] = useState(false)
   const [loading, setLoading] = useState(false)
   const [split, setSplit] = useState(initialSplit)
@@ -82,7 +84,15 @@ function App() {
     }
   }
 
+  // Keep a real link available if the browser blocks an automatic download.
+  useEffect(() => {
+    if (!downloadUrl) return
+    fileLink.current?.click()
+    return () => URL.revokeObjectURL(downloadUrl)
+  }, [downloadUrl])
+
   async function download() {
+    setDownloadUrl('')
     setExporting(true)
     setError('')
     try {
@@ -94,11 +104,7 @@ function App() {
         'Content extends beyond the slide edge on slides ' + overflow.join(', ') + '. Export anyway?'
       )) return
       const deck = presentation(slides, pages, 'data:image/svg+xml;base64,' + btoa(desert))
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(await pptxFile(deck))
-      link.download = filename.replace(/\.md$/i, '') + '.pptx'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+      setDownloadUrl(URL.createObjectURL(await pptxFile(deck)))
     } catch {
       setError('Could not export this presentation. Your Markdown is unchanged.')
     } finally {
@@ -116,6 +122,7 @@ function App() {
     try {
       const text = await file.text()
       setSource(text.replace(/\r\n?/g, '\n'))
+      setDownloadUrl('')
       setFilename(file.name)
       setSelection({ slide: 0 })
       setError('')
@@ -150,10 +157,16 @@ function App() {
           }}/>
           <button disabled={loading || exporting} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
         </div>
+        {downloadUrl && <div role="status">PowerPoint ready.{' '}
+          <a ref={fileLink} href={downloadUrl} download={filename.replace(/\.md$/i, '') + '.pptx'}>
+            Download .pptx
+          </a>
+        </div>}
         {error && <div role="alert">{error}</div>}
         <textarea ref={editor} id="source" spellCheck={false} readOnly={loading || exporting} value={source}
           placeholder="Write or paste Markdown…"
           onChange={({ currentTarget: field }) => {
+            setDownloadUrl('')
             setSource(field.value)
             // Forward Delete can change slide boundaries without moving the caret.
             setSelection({ caret: selectionCaret(field) })

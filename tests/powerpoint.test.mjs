@@ -59,8 +59,13 @@ test('content beyond the bottom edge triggers a warning', () => {
 
 // Render real TSX so the test catches missing measurement targets in the preview.
 test('nested HTML gets one inert box per block while inline HTML stays in its paragraph', async t => {
-  const vite = await createServer({ server: { middlewareMode: true, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true }, appType: 'custom' })
+  const vite = await createServer({
+    // Never replace lazy-loaded export dependencies in the running editor's cache.
+    cacheDir: 'node_modules/.vite-tests',
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    appType: 'custom',
+  })
   t.after(() => vite.close())
   const { Slide } = await vite.ssrLoadModule('/src/Slide.tsx')
   const source = '> <div>hello</div>\n\n- <div>world</div>\n\nInline <b>text</b>'
