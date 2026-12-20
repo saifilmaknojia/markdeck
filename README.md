@@ -10,7 +10,7 @@ Click the preview or a thumbnail and press ← or → to change slides.
 Double-click a thumbnail or press Shift+Enter on it to edit its Markdown. On desktop, drag the divider
 or focus it and use ← or →. Double-click or press Enter to reset its position.
 
-Use **Theme** to choose Minimal, Executive or Midnight. Change the deck font,
+Use **Theme** to choose Executive, Minimal or Midnight. Change the deck font,
 accent, text and background colors, or reset the selected preset. The sun/moon
 switch changes the editor only. Code stays monospace. The untouched sample
 opens with Executive mountains. Minimal shows dunes and Midnight shows a

@@ -21,7 +21,7 @@ No account, backend, database or AI service is required.
    sample uses preset artwork (Executive mountains by default, Minimal dunes
    or Midnight stars). A later slide containing just a level-one heading
    gets a centered section layout. All other slides use the content layout.
-6. Offer Minimal, Executive and Midnight themes. Let users change the deck's
+6. Offer Executive, Minimal and Midnight themes. Let users change the deck's
    font, text, background and accent colors and reset to the preset.
 7. Download a .pptx with editable PowerPoint text and lists. Preserve slide
    order, content, styling and layout as closely as font availability allows.

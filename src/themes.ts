@@ -1,7 +1,7 @@
 // Slide colors are independent of the editor's light/dark switch.
 export const presets = {
-  Minimal: { background: '#ffffff', text: '#20214d', accent: '#5653df', font: 'Arial' },
   Executive: { background: '#faf7ef', text: '#163e39', accent: '#bf853a', font: 'Georgia' },
+  Minimal: { background: '#ffffff', text: '#20214d', accent: '#5653df', font: 'Arial' },
   Midnight: { background: '#141a32', text: '#f2f5ff', accent: '#65dfc4', font: 'Verdana' },
 }
 
