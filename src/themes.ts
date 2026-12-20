@@ -7,6 +7,7 @@ export const presets = {
 
 export type Preset = keyof typeof presets
 export type Theme = typeof presets.Minimal
+export const defaultPreset: Preset = 'Executive'
 
 // Moving a color picker back to the original value also restores the preset.
 export function matchesPreset(theme: Theme, preset: Preset) {

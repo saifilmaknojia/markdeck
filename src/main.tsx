@@ -3,11 +3,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import './style.css'
 import { Divider, initialSplit } from './Divider'
 import { ThemeMenu } from './ThemeMenu'
-import { matchesPreset, presets } from './themes'
+import { defaultPreset, matchesPreset, presets, type Preset } from './themes'
 import { Slide } from './Slide'
 import { contentStart, parseSlides, selectionCaret, slideAtCaret } from './slides'
 import desert from './desert.svg?raw'
+import dunes from './dunes.svg?raw'
+import night from './night.svg?raw'
 import sample from './sample.md?raw'
+
+const artwork: Record<Preset, string> = { Minimal: dunes, Executive: desert, Midnight: night }
+const presetNames = Object.keys(artwork) as Preset[]
 
 const icons = {
   moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
@@ -27,7 +32,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 }
 
 function App() {
-  const [theme, setTheme] = useState(presets.Minimal)
+  const [theme, setTheme] = useState(presets[defaultPreset])
   const [dark, setDark] = useState(false)
   const [source, setSource] = useState(sample)
   const [filename, setFilename] = useState('field-notes.md')
@@ -48,7 +53,9 @@ function App() {
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))
 
-  const showDesert = source === sample && matchesPreset(theme, 'Minimal')
+  // Artwork belongs only to the bundled example with unmodified preset colors.
+  const preset = source === sample && presetNames.find(name => matchesPreset(theme, name))
+  const cover = preset ? 'data:image/svg+xml;base64,' + btoa(artwork[preset]) : ''
 
   // Scroll only the filmstrip, without moving the page or stealing editor focus.
   useEffect(() => {
@@ -106,7 +113,7 @@ function App() {
       if (overflow.length && !window.confirm(
         'Content extends beyond the slide edge on slides ' + overflow.join(', ') + '. Export anyway?'
       )) return
-      const deck = presentation(slides, pages, 'data:image/svg+xml;base64,' + btoa(desert), theme)
+      const deck = presentation(slides, pages, cover, theme)
       setDownloadUrl(URL.createObjectURL(await pptxFile(deck)))
     } catch {
       setError('Could not export this presentation. Your Markdown is unchanged.')
@@ -199,7 +206,7 @@ function App() {
         <div className="canvas" ref={preview} tabIndex={0} role="group"
           aria-label="Preview, use left and right arrows to change slides"
           onClick={event => event.currentTarget.focus({ preventScroll: true })}>
-          {slides.length ? <div className="paper"><Slide key={current} index={current} sample={showDesert} theme={theme} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
+          {slides.length ? <div className="paper"><Slide key={current} index={current} cover={cover} theme={theme} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
         </div>
         <nav ref={strip} aria-label="Slides">
           {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
@@ -216,7 +223,7 @@ function App() {
               setSelection({ slide: i })
             }}
             onDoubleClick={() => editSlide(i)}>
-            <Slide slide={slide} index={i} sample={showDesert} theme={theme}/>
+            <Slide slide={slide} index={i} cover={cover} theme={theme}/>
             <span>{i + 1}</span>
           </button>)}
         </nav>

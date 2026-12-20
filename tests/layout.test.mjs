@@ -12,11 +12,11 @@ test('layout follows slide position and structure', () => {
 })
 
 // The sample illustration is optional and never appears on a later slide.
-test('only the sample title uses the desert', () => {
+test('only the sample title uses cover art', () => {
   const [slide] = parseSlides('# Title')
-  assert.equal(layoutFor(slide, 0, false).desert, false)
-  assert.equal(layoutFor(slide, 0, true).desert, true)
-  assert.equal(layoutFor(slide, 1, true).desert, false)
+  assert.equal(layoutFor(slide, 0, false).illustrated, false)
+  assert.equal(layoutFor(slide, 0, true).illustrated, true)
+  assert.equal(layoutFor(slide, 1, true).illustrated, false)
   assert.equal(page.width / page.height, 16 / 9)
 })
 

@@ -18,7 +18,8 @@ No account, backend, database or AI service is required.
    Show a live 16:9 preview, cursor tracking, thumbnails and navigation.
    Fullscreen preview supports arrow keys and Escape to return.
 5. A first slide starting with `#` gets a clean title layout. Only the unchanged
-   sample uses the desert. A later slide containing just a level-one heading
+   sample uses preset artwork (Executive mountains by default, Minimal dunes
+   or Midnight stars). A later slide containing just a level-one heading
    gets a centered section layout. All other slides use the content layout.
 6. Offer Minimal, Executive and Midnight themes. Let users change the deck's
    font, text, background and accent colors and reset to the preset.

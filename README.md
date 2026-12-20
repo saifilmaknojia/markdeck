@@ -13,7 +13,8 @@ or focus it and use ← or →. Double-click or press Enter to reset its positio
 Use **Theme** to choose Minimal, Executive or Midnight. Change the deck font,
 accent, text and background colors, or reset the selected preset. The sun/moon
 switch changes the editor only. Code stays monospace. The untouched sample
-shows the desert with the default Minimal settings.
+opens with Executive mountains. Minimal shows dunes and Midnight shows a
+starry sky. Editing the sample or customizing the preset gives a clean title.
 
 ## Status
 

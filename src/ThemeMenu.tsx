@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { matchesPreset, presets, type Preset, type Theme } from './themes'
+import { defaultPreset, matchesPreset, presets, type Preset, type Theme } from './themes'
 
 interface Props {
   theme: Theme
@@ -8,7 +8,7 @@ interface Props {
 }
 
 export function ThemeMenu({ theme, onChange, disabled }: Props) {
-  const [selected, setSelected] = useState<Preset>('Minimal')
+  const [selected, setSelected] = useState<Preset>(defaultPreset)
   const colors = ['accent', 'text', 'background'] as const
 
   return <>

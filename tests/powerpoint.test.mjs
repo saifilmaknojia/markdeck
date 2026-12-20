@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -68,7 +69,7 @@ async function slideRenderer(t) {
   })
   t.after(() => vite.close())
   const { Slide } = await vite.ssrLoadModule('/src/Slide.tsx')
-  return (slide, theme) => renderToStaticMarkup(createElement(Slide, { slide, theme, index: 0, sample: false }))
+  return (slide, theme) => renderToStaticMarkup(createElement(Slide, { slide, theme, index: 0 }))
 }
 
 // Render real TSX so the test catches missing measurement targets in the preview.
@@ -155,5 +156,21 @@ test('presets and custom colors reach the preview and editable PowerPoint slide'
       assert.ok(html.includes(value))
       assert.ok(xml.toLowerCase().includes(value.replace('#', '').toLowerCase()))
     }
+  }
+})
+
+// Each bundled illustration belongs behind editable PowerPoint text.
+test('sample exports embed the chosen artwork and an editable heading', async () => {
+  for (const name of ['desert', 'dunes', 'night']) {
+    const svg = readFileSync(new URL('../src/' + name + '.svg', import.meta.url), 'utf8')
+    const cover = 'data:image/svg+xml;base64,' + btoa(svg)
+    const pages = [{ kind: 'cover', boxes: [{
+      x: 1, y: 1, w: 10, h: 2, heading: true, fontFace: 'Georgia', fontSize: 60,
+    }] }]
+    const file = await pptxFile(presentation(parseSlides('# Field notes'), pages, cover))
+    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    assert.equal(await zip.file(/\.svg$/)[0].async('string'), svg)
+    const xml = await zip.file('ppt/slides/slide1.xml').async('string')
+    assert.match(xml, /<p:pic>.*<a:t>Field notes<\/a:t>/s)
   }
 })

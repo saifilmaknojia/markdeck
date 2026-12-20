@@ -8,16 +8,16 @@ export function layoutFor(slide: SlideData, index: number, sample: boolean) {
   const h1 = first.type === 'heading' && first.depth === 1
   const kind = h1 && index === 0 ? 'title'
     : h1 && slide.blocks.length === 1 ? 'section' : 'content'
-  const desert = kind === 'title' && sample
+  const illustrated = kind === 'title' && sample
   const inset = 7
-  const top = desert ? 9 : 8
-  const centered = kind === 'section' || (kind === 'title' && !desert)
+  const top = illustrated ? 9 : 8
+  const centered = kind === 'section' || (kind === 'title' && !illustrated)
 
   return {
-    kind, desert,
+    kind, illustrated,
     x: inset, y: top,
     width: page.width - 2 * inset,
-    height: page.height - top - (desert ? 0 : 8),
+    height: page.height - top - (illustrated ? 0 : 8),
     vertical: centered ? 'center' : 'start',
     align: kind === 'section' ? 'center' : 'left',
     headingSize: kind === 'content' ? 6.5 : 8.8,

@@ -1,4 +1,4 @@
-import { presets, type Theme } from './themes.ts'
+import { defaultPreset, presets, type Theme } from './themes.ts'
 import { needsMarker } from './listMarker.ts'
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
@@ -74,7 +74,7 @@ export interface Page {
   boxes: Box[]
 }
 
-export function presentation(slides: SlideData[], pages: Page[], desert: string, theme: Theme = presets.Minimal) {
+export function presentation(slides: SlideData[], pages: Page[], cover: string, theme: Theme = presets[defaultPreset]) {
   const deck = new PptxGenJS()
   deck.layout = 'LAYOUT_WIDE'
   deck.author = 'MarkDeck'
@@ -87,15 +87,9 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string,
     const section = kind === 'section'
     const rect = (x: number, y: number, w: number, h: number, color: string) =>
       out.addShape(deck.ShapeType.rect, { x, y, w, h, fill: { color }, line: { transparency: 100 } })
-    out.background = { color: kind === 'cover' ? 'FFF3DB' : section ? ink : paper }
+    out.background = { color: section ? ink : paper }
     if (kind === 'cover') {
-      out.addShape(deck.ShapeType.ellipse, {
-        x: width * .672, y: width * .112, w: width * .216, h: width * .216,
-        fill: { color: 'FF8955' }, line: { transparency: 100 },
-      })
-      const subtitle = boxes.at(-1)!
-      const y = subtitle.y + subtitle.h
-      out.addImage({ data: desert, x: 0, y, w: width, h: height - y })
+      out.addImage({ data: cover, x: 0, y: 0, w: width, h: height })
     } else if (kind === 'content') rect(0, 0, width / 100, height, accent)
     else if (kind === 'title') rect(boxes[0].x, boxes[0].y - width * .048, width * .09, width * .008, accent)
 

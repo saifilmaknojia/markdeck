@@ -1,4 +1,4 @@
-import { presets, type Theme } from './themes'
+import { defaultPreset, presets, type Theme } from './themes'
 import { needsMarker } from './listMarker'
 import type { Nodes } from 'mdast'
 import { Fragment, memo, type ReactNode } from 'react'
@@ -41,13 +41,14 @@ function renderBlock(node: Nodes, parent: Nodes['type'] = 'root'): ReactNode {
 interface SlideProps {
   slide: SlideData
   index: number
-  sample: boolean
+  cover?: string
   theme?: Theme
 }
 
-export const Slide = memo(function Slide({ slide, index, sample, theme = presets.Minimal }: SlideProps) {
-  const layout = layoutFor(slide, index, sample)
+export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset] }: SlideProps) {
+  const layout = layoutFor(slide, index, Boolean(cover))
   const style = {
+    backgroundImage: layout.illustrated ? 'url(' + cover + ')' : undefined,
     aspectRatio: page.width + ' / ' + page.height,
     padding: layout.y + 'cqw ' + layout.x + 'cqw ' + (page.height - layout.height - layout.y) + 'cqw',
     fontSize: layout.bodySize + 'cqw',
@@ -61,7 +62,7 @@ export const Slide = memo(function Slide({ slide, index, sample, theme = presets
     '--heading-gap': layout.headingGap + 'cqw',
   }
 
-  return <div className={'slide ' + (layout.desert ? 'cover' : layout.kind)} style={style}>
+  return <div className={'slide ' + (layout.illustrated ? 'cover' : layout.kind)} style={style}>
     {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block)}</Fragment>)}
   </div>
 })
