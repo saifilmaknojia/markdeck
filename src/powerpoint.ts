@@ -57,6 +57,8 @@ export interface Box {
   h: number
   fontSize: number
   lineSpacing: number
+  fontFace: string
+  charSpacing: number
   heading: boolean
   code: boolean
 }
@@ -91,7 +93,7 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string)
     const blocks = textBlocks(slide)
     if (blocks.length !== boxes.length) throw new Error('Unexpected slide structure')
     blocks.forEach(({ text, bullet }, j) => {
-      const { x, y, w, h, fontSize, lineSpacing, heading, code } = boxes[j]
+      const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code } = boxes[j]
       const indent = bullet ? fontSize * 1.5 : 0
       // A wrapped line within a list item is a continuation, not a new bullet.
       const content = bullet ? text.flatMap(run => (run.text ?? '').split('\n').map((part, index) => ({
@@ -101,9 +103,10 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string)
         x: x - indent / 72, y, w: w + indent / 72, h,
         objectName: heading ? 'Heading' : code ? 'Code' : 'Text',
         align: section ? 'center' : 'left', valign: 'top',
-        fontFace: code ? mono : heading && !j ? 'Georgia' : 'Arial',
+        fontFace: code ? mono : fontFace, charSpacing,
         bold: heading, fontSize, lineSpacing, paraSpaceAfter: 0, paraSpaceBefore: 0,
         color: code || section ? 'FFFFFF' : '20214D',
+        // PptxGenJS 4.0.1 uses left, right, bottom, top for text boxes.
         margin: code ? [19.2, 19.2, 15.36, 15.36] : 0,
         fill: code ? { color: '20214D' } : undefined,
         bullet: bullet ? { ...bullet, indent } : undefined,
@@ -147,6 +150,8 @@ export function measure(strip: HTMLElement): Page[] {
           x: (bounds.x - origin.x) / pixelsPerInch, y: (bounds.y - origin.y) / pixelsPerInch,
           w: bounds.width / pixelsPerInch, h: bounds.height / pixelsPerInch,
           fontSize: parseFloat(style.fontSize) * points, lineSpacing: parseFloat(style.lineHeight) * points,
+          fontFace: style.fontFamily.split(',')[0].trim().replace(/["']/g, ''),
+          charSpacing: (parseFloat(style.letterSpacing) || 0) * points,
           heading: el.matches('h1,h2,h3,h4,h5,h6'), code: el.matches('pre'),
         }
       })

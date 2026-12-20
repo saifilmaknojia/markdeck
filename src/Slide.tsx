@@ -4,9 +4,9 @@ import type { SlideData } from './slides'
 import { layoutFor, page } from './layout'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
-function renderBlock(node: Nodes): ReactNode {
+function renderBlock(node: Nodes, parent: Nodes['type'] = 'root'): ReactNode {
   const content = 'children' in node
-    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child)}</Fragment>)
+    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, node.type)}</Fragment>)
     : null
 
   switch (node.type) {
@@ -25,7 +25,9 @@ function renderBlock(node: Nodes): ReactNode {
     case 'inlineCode': return <code>{node.value}</code>
     case 'break': return <br/>
     // Keep user-supplied HTML inert and never fetch remote media.
-    case 'html':
+    case 'html': return parent === 'root' || parent === 'blockquote' || parent === 'listItem'
+      ? <div className="literal">{node.value}</div>
+      : node.value
     case 'text': return node.value
     case 'image':
     case 'imageReference': return node.alt
@@ -53,8 +55,6 @@ export const Slide = memo(function Slide({ slide, index, sample }: SlideProps) {
   }
 
   return <div className={'slide ' + (layout.desert ? 'cover' : layout.kind)} style={style}>
-    {slide.blocks.map((block, i) => block.type === 'html'
-      ? <div key={i} className="literal">{block.value}</div>
-      : <Fragment key={i}>{renderBlock(block)}</Fragment>)}
+    {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block)}</Fragment>)}
   </div>
 })

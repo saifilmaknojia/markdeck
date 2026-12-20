@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
 import JSZip from 'jszip'
 import { parseSlides } from '../src/slides.ts'
 import { overflowingSlides, presentation, pptxFile, textBlocks } from '../src/powerpoint.ts'
@@ -11,6 +14,8 @@ async function exportSlides(source) {
     kind: 'content',
     boxes: textBlocks(slide).map((_, i) => ({
       x: 1, y: i + 1, w: 10, h: 1, fontSize: 20, lineSpacing: 24,
+      fontFace: slide.blocks[i]?.type === 'heading' ? 'Georgia' : 'Arial',
+      charSpacing: slide.blocks[i]?.type === 'heading' ? -2.88 : 0,
       heading: i === 0, code: slide.blocks[i]?.type === 'code',
     })),
   }))
@@ -50,4 +55,36 @@ test('content beyond the bottom edge triggers a warning', () => {
     { boxes: [{ y: 7, h: .5 }] },
     { boxes: [{ y: 7, h: 1 }, { y: 8, h: 1 }] },
   ]), [2])
+})
+
+// Render real TSX so the test catches missing measurement targets in the preview.
+test('nested HTML gets one inert box per block while inline HTML stays in its paragraph', async t => {
+  const vite = await createServer({ server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true }, appType: 'custom' })
+  t.after(() => vite.close())
+  const { Slide } = await vite.ssrLoadModule('/src/Slide.tsx')
+  const source = '> <div>hello</div>\n\n- <div>world</div>\n\nInline <b>text</b>'
+  const [slide] = parseSlides(source)
+  const html = renderToStaticMarkup(createElement(Slide, { slide, index: 0, sample: false }))
+  assert.equal(html.match(/class="literal"/g)?.length, 2)
+  assert.match(html, /<p>Inline &lt;b&gt;text&lt;\/b&gt;<\/p>/)
+  const [xml] = await exportSlides(source)
+  assert.match(xml, /&lt;div&gt;hello&lt;\/div&gt;/)
+  assert.match(xml, /&lt;div&gt;world&lt;\/div&gt;/)
+})
+
+// PowerPoint stores letter spacing in hundredths of a point.
+test('heading text uses the measured face and tracking', async () => {
+  const [lead, listed] = await exportSlides('# Title\n\n---\n- # Heading')
+  assert.match(lead, /typeface="Georgia"/)
+  assert.match(lead, /spc="-288"/)
+  assert.match(listed, /typeface="Arial"/)
+  assert.doesNotMatch(listed, /typeface="Georgia"|spc="-288"/)
+})
+
+// Check actual OOXML insets in EMUs rather than assuming a CSS tuple order.
+test('code padding is 19.2pt horizontally and 15.36pt vertically', async () => {
+  const [xml] = await exportSlides('```\ncode\n```')
+  for (const side of ['l', 'r']) assert.ok(xml.includes(side + 'Ins="243840"'))
+  for (const side of ['t', 'b']) assert.ok(xml.includes(side + 'Ins="195072"'))
 })
