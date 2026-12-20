@@ -14,8 +14,9 @@ No account, backend, database or AI service is required.
    fenced code blocks.
 3. Support headings, paragraphs, bulleted and numbered lists, bold, italic
    and fenced code. Preserve code indentation and use a monospace font.
-4. Show a live 16:9 preview alongside the editor. Follow the cursor and
-   provide thumbnails, slide numbers and navigation.
+4. Open directly into the Filmstrip editor with light and dark modes.
+   Show a live 16:9 preview, cursor tracking, thumbnails and navigation.
+   Fullscreen preview supports arrow keys and Escape to return.
 5. Choose title, section or content layouts from the slide's structure.
 6. Offer Minimal, Executive and Midnight themes. Let users change the deck's
    font, text, background and accent colors and reset to the preset.
@@ -24,7 +25,7 @@ No account, backend, database or AI service is required.
 
 ## Design decisions still open
 
-- Agree on the workspace design and layout selection rules before building them.
+- Agree on automatic layout selection rules before building them.
 - For overflow, try modest font reduction with a readable minimum, then warn.
   Confirm the threshold and export behavior. Never silently drop text or add slides.
 
