@@ -23,12 +23,14 @@ The desert cools quickly after sunset.
 
 ## Trail log
 
-```yaml
-trail: Hidden Valley
-distance_mi: 1
-gear: [water, map]
----
-trail: Cap Rock
-distance_mi: 0.4
-gear: [camera, tripod]
+```javascript
+const trails = ["Hidden Valley", "Cap Rock"];
+
+function printRoute(stops) {
+  stops.forEach((stop, i) => {
+    console.log(i + 1, stop);
+  });
+}
+
+printRoute(trails);
 ```

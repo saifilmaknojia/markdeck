@@ -91,13 +91,14 @@ test('recognize breaks across large decks with different line endings', () => {
   }
 })
 
-// The sample doubles as a demo of the difference between slide breaks and YAML separators.
-test('the starter deck keeps both trail entries in one code block', () => {
+// Keep the example readable by preserving blank lines and nested indentation.
+test('the starter deck preserves JavaScript formatting', () => {
   const sample = readFileSync(new URL('../src/sample.md', import.meta.url), 'utf8')
   const slides = parseSlides(sample)
   assert.equal(slides.length, 4)
   const code = slides[3].blocks.at(-1)
   assert.equal(code.type, 'code')
-  assert.equal(code.lang, 'yaml')
-  assert.match(code.value, /\n---\n/)
+  assert.equal(code.lang, 'javascript')
+  assert.match(code.value, /\n\nfunction printRoute/)
+  assert.match(code.value, /\n    console\.log/)
 })

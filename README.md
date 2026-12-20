@@ -33,8 +33,8 @@ and `npm run build` to type-check and build.
 4. [style.css](src/style.css) sets layout, colors and fonts. Slide text
    scales with the width of each preview or thumbnail using `cqw` units.
 
-Try moving the `---` on the last slide outside its code fence. Watch the
-slide count change. [The tests](tests/slides.test.mjs) check this distinction.
+Try adding a line of `---` inside the last slide's code fence, then move it
+after the heading. [The tests](tests/slides.test.mjs) cover these slide boundaries.
 [GitHub Actions](.github/workflows/ci.yml) installs locked dependencies,
 runs the tests and builds the app on pull requests and pushes to main.
 
