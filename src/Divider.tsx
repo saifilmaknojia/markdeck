@@ -36,7 +36,7 @@ export function Divider({ percent, resize }: DividerProps) {
       }
       event.preventDefault()
     }}>
-    <svg aria-hidden="true" width="28" height="24" viewBox="0 0 28 24"
+    <svg aria-hidden="true" width="22" height="19" viewBox="0 0 28 24"
       stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none">
       <path d="M9 8l-4 4 4 4M14 5v14M19 8l4 4-4 4"/>
     </svg>
