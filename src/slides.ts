@@ -19,7 +19,10 @@ export function parseSlides(source: string): SlideData[] {
     if (block.type === 'definition') continue
     if (block.type === 'thematicBreak' || (block.type === 'heading' && block.depth === 2)) {
       const end = block.position!.end.offset!
-      const lineStart = Math.max(source.lastIndexOf('\n', end - 1), source.lastIndexOf('\r', end - 1)) + 1
+      let lineStart = end
+      while (lineStart > 0 && source[lineStart - 1] !== '\n' && source[lineStart - 1] !== '\r') {
+        lineStart--
+      }
       const line = source.slice(lineStart, end)
       if (/^ {0,3}---[ \t]*$/.test(line)) {
         // Markdown treats "text" immediately above --- as a Setext heading.

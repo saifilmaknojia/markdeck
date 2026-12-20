@@ -70,3 +70,12 @@ test('reference definitions alone do not create blank slides', () => {
   assert.equal(slides.length, 2)
   assert.equal(slideAtCaret(slides, source.length), 1)
 })
+
+test('recognize breaks across large decks with different line endings', () => {
+  for (const newline of ['\n', '\r\n', '\r']) {
+    const source = Array.from({ length: 200 }, (_, i) => 'Slide ' + i).join(newline + '---' + newline)
+    const slides = parseSlides(source)
+    assert.equal(slides.length, 200)
+    assert.equal(slideAtCaret(slides, source.indexOf('Slide 199')), 199)
+  }
+})
