@@ -45,7 +45,31 @@ button:disabled { cursor: default; opacity: .5 }
 .export { background: #5653df; color: white; font-size: 13px; padding: 7px 12px }
 main { display: flex; min-height: 0; flex: 1 }
 section { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
-.editor { width: clamp(320px, 37%, 650px); border-right: 1px solid var(--line) }
+.divider {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  margin-inline: -6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(var(--line),var(--line)) center / 1px 100% no-repeat;
+}
+.divider svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--soft);
+}
+.divider:is(:hover, :focus-visible, :active) svg { color: #726eff; border-color: currentColor }
+.workspace :focus-visible { outline: 3px solid #726eff }
+.workspace .canvas:focus-visible, .workspace nav button:focus-visible { outline: none }
+.stage:has(.canvas:focus-visible) .bar > :first-child,
+nav button:focus-visible span { text-decoration: underline 2px; text-underline-offset: 3px }
 .bar, footer { padding: 0 20px; color: var(--soft); font-size: 13px; min-height: 52px }
 .bar > :first-child { margin-right: auto; font-weight: 500 }
 textarea {
@@ -79,12 +103,13 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
 }
 .paper { width: min(90cqw, 165cqh) }
 .slide {
-  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
   background: #fffcf5;
   color: #20214d;
   box-shadow: inset 1cqw 0 #eb7757;
-  padding: 8% 7%;
-  font: 3.1cqw/1.55 Arial, sans-serif;
+
+  font: 1em/1.55 Arial, sans-serif;
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -92,45 +117,58 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
 }
 .slide :is(p, ul, ol, pre, li) { margin: 0 }
 .slide :is(ul, ol) { padding-inline-start: 1.5em }
+.slide > * { flex-shrink: 0 }
 .slide > * + * { margin-top: 1.4cqw }
 .slide pre {
   background: #20214d;
   color: #fff;
   padding: 1.6cqw 2cqw;
   overflow: auto;
+  white-space: pre-wrap;
   font-size: .76em;
   line-height: 1.25;
 }
 .slide code { font-family: "Andale Mono", Consolas, "Liberation Mono", monospace }
 .slide :is(h1,h2,h3,h4,h5,h6) { margin: 0 0 2cqw; font-size: 1.3em }
-.slide > :is(h1,h2,h3,h4,h5,h6):first-child { display: block; font: 600 6.5cqw/1.1 Georgia, serif; letter-spacing: -.3cqw; margin-bottom: 4cqw }
+.slide > :is(h1,h2,h3,h4,h5,h6):first-child { display: block; font: 600 var(--heading-size)/1.1 Georgia, serif; letter-spacing: -.3cqw; margin-bottom: var(--heading-gap) }
+.title { background: #fff; box-shadow: none }
+.title::before {
+  content: '';
+  width: 9cqw;
+  flex: 0 0 .8cqw;
+  background: #5653df;
+  margin-bottom: 4cqw;
+}
+.section { background: #20214d; color: white; box-shadow: none }
 .cover {
   background: radial-gradient(circle at 78% 22cqw, #ff8955 10.7cqw, transparent 10.9cqw) #fff3db;
   box-shadow: none;
-  padding: 9% 0 0;
-  display: flex;
-  flex-direction: column;
 }
-.slide.cover > * { margin-inline: 7%; flex-shrink: 0 }
+
 /* Keep the landscape below the copy, even when a long title wraps. */
 .cover::after {
   content: '';
   flex: 1 0 24cqw;
+  margin-inline: -7cqw;
   background: url('./desert.svg') center bottom / 100% 100% no-repeat;
 }
-.slide.cover > h1:first-child { font-size: 8.8cqw; letter-spacing: -.45cqw; margin-bottom: 2cqw }
-nav { gap: 16px; overflow-x: auto; padding: 24px 5%; flex-shrink: 0 }
-nav button { flex: 0 0 min(21%, 145px); padding: 0; display: block }
+
+nav { gap: 16px; overflow-x: auto; padding: 16px 5%; flex-shrink: 0 }
+nav button { flex: 0 0 min(21%, 145px); padding: 0; display: block; overflow: visible; box-shadow: none }
+nav button span { display: block; font-size: 12px; padding-top: 8px; color: var(--soft) }
+nav .slide { border-radius: 4px; box-shadow: 0 2px 8px #15154014 }
+nav [aria-pressed=true] span { font-weight: bold; color: var(--ink) }
 nav button:first-child { margin-left: auto }
 nav button:last-child { margin-right: auto }
 nav .slide pre, nav .slide { overflow: hidden; pointer-events: none }
-nav [aria-pressed=true] { outline: 2px solid #726eff; outline-offset: 3px }
-nav button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px }
+nav [aria-pressed=true] .slide { outline: 2px solid #726eff; outline-offset: 3px }
+
 @media (max-width: 700px) {
   header { padding: 8px 12px }
   .filename, footer { display: none }
   main { flex-direction: column }
-  .editor { width: 100%; height: 37%; border: none }
+  .divider { display: none }
+  .editor { width: 100%; flex-basis: 37% !important }
   textarea { padding: 10px 16px; font-size: 16px }
   .bar { padding: 0 12px; min-height: 42px }
   nav { padding: 12px 5%; gap: 10px }

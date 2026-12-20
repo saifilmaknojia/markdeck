@@ -17,7 +17,9 @@ No account, backend, database or AI service is required.
 4. Open directly into the Filmstrip editor with light and dark modes.
    Show a live 16:9 preview, cursor tracking, thumbnails and navigation.
    Fullscreen preview supports arrow keys and Escape to return.
-5. Choose title, section or content layouts from the slide's structure.
+5. A first slide starting with `#` gets a clean title layout. Only the unchanged
+   sample uses the desert. A later slide containing just a level-one heading
+   gets a centered section layout. All other slides use the content layout.
 6. Offer Minimal, Executive and Midnight themes. Let users change the deck's
    font, text, background and accent colors and reset to the preset.
 7. Download a .pptx with editable PowerPoint text and lists. Preserve slide
@@ -25,7 +27,6 @@ No account, backend, database or AI service is required.
 
 ## Design decisions still open
 
-- Agree on automatic layout selection rules before building them.
 - For overflow, try modest font reduction with a readable minimum, then warn.
   Confirm the threshold and export behavior. Never silently drop text or add slides.
 

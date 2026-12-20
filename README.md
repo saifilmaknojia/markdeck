@@ -6,6 +6,10 @@ MarkDeck is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
 Your content stays in your browser. Refreshing resets the sample deck.
 
+Click the preview or a thumbnail and press ← or → to change slides.
+Double-click a thumbnail or press Shift+Enter on it to edit its Markdown. On desktop, drag the divider
+or focus it and use ← or →. Double-click or press Enter to reset its position.
+
 ## Status
 
 The preview and thumbnails support headings, paragraphs, lists, bold, italic
@@ -27,10 +31,12 @@ and `npm run build` to type-check and build.
 2. [slides.ts](src/slides.ts) uses Remark to turn the text into a tree of
    headings, paragraphs, lists and other Markdown blocks. It groups those
    blocks into slides and records where each slide begins in the editor.
-3. [Slide.tsx](src/Slide.tsx) renders the blocks for both the preview and
+3. [Divider.tsx](src/Divider.tsx) handles dragging and keyboard resizing.
+4. [layout.ts](src/layout.ts) chooses the layout and sizes in slide units.
+5. [Slide.tsx](src/Slide.tsx) renders the blocks for both the preview and
    thumbnails. For example, a `strong` node becomes bold text. Code blocks
    keep their language tag for future highlighting.
-4. [style.css](src/style.css) sets layout, colors and fonts. Slide text
+6. [style.css](src/style.css) sets layout, colors and fonts. Slide text
    scales with the width of each preview or thumbnail using `cqw` units.
 
 Try adding a line of `---` inside the last slide's code fence, then move it
