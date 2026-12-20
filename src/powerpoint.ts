@@ -34,7 +34,7 @@ export function textBlocks(slide: SlideData) {
     if (node.type === 'list') {
       node.children.forEach((item, i) => {
         const first = blocks.length
-        // A nested list uses its own bullet. Give the parent a separate editable marker.
+        // Keep the marker outside separately styled blocks.
         if (needsMarker(item)) blocks.push({ text: [{ text: '\u00a0' }] })
         item.children.forEach(visit)
         if (blocks[first] && !blocks[first].bullet) {

@@ -102,7 +102,7 @@ test('code padding is 19.2pt horizontally and 15.36pt vertically', async () => {
 // A list item starting with another list needs two independent editable markers.
 test('a nested bullet preserves its outer number', async t => {
   const render = await slideRenderer(t)
-  for (const source of ['3. - Nested', '3. > - Nested', '3. > > - Nested']) {
+  for (const source of ['3. - Nested', '3. > - Nested', '3. > > - Nested', '3. [ref]: /path\n   - Nested']) {
     const [slide] = parseSlides(source)
     const html = render(slide)
     assert.equal(html.match(/class="outer-marker"|<p>/g)?.length, textBlocks(slide).length)
@@ -124,4 +124,13 @@ test('empty markers and zero-based numbering survive export', async () => {
 test('a horizontal rule adds a shape to the current content slide', async () => {
   const [xml] = await exportSlides('Before\n\n***\n\nAfter')
   assert.equal(xml.match(/<p:sp>/g)?.length, 4)
+})
+
+// A marker attached to a code box would inherit its fill and repeat for every line.
+test('a list marker stays outside the multiline code box', () => {
+  const [slide] = parseSlides('3. ```\n   first\n   second\n   ```')
+  const [marker, code] = textBlocks(slide)
+  assert.equal(marker.bullet.numberStartAt, 3)
+  assert.equal(code.bullet, undefined)
+  assert.equal(code.text[0].text, 'first\nsecond')
 })

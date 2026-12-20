@@ -1,9 +1,8 @@
-import type { ListItem, Nodes } from 'mdast'
+import type { ListItem } from 'mdast'
 
-// Blockquotes are transparent in the slide preview. A leading list inside
-// one still needs a separate marker for its parent list item.
+// Only ordinary paragraphs can safely carry a list marker in their own
+// PowerPoint text box. Other items need a marker styled like the parent li,
+// independent of nested content, invisible definitions or code formatting.
 export function needsMarker(item: ListItem) {
-  let first: Nodes | undefined = item.children[0]
-  while (first?.type === 'blockquote') first = first.children[0]
-  return !first || first.type === 'list' || first.type === 'thematicBreak'
+  return item.children.find(child => child.type !== 'definition')?.type !== 'paragraph'
 }
