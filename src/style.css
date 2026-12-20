@@ -43,6 +43,7 @@ button:hover:enabled { background: var(--line) }
 button:disabled { cursor: default; opacity: .5 }
 .mode { margin-left: auto }
 .export { background: #5653df; color: white; font-size: 13px; padding: 7px 12px }
+.export:hover:enabled { background: #403bbd }
 main { display: flex; min-height: 0; flex: 1 }
 section { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
 .divider {
@@ -85,7 +86,8 @@ textarea {
   outline-offset: -2px;
 }
 footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line) }
-[role=alert] { padding: 8px 20px; color: var(--ink) }
+[role=status] a { color: inherit; font-weight: 600 }
+[role=status], [role=alert] { padding: 8px 20px; color: var(--ink) }
 .stage { background: var(--canvas); flex: 1 }
 .canvas {
   flex: 1;

@@ -1,12 +1,13 @@
+import { needsMarker } from './listMarker'
 import type { Nodes } from 'mdast'
 import { Fragment, memo, type ReactNode } from 'react'
 import type { SlideData } from './slides'
 import { layoutFor, page } from './layout'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
-function renderBlock(node: Nodes): ReactNode {
+function renderBlock(node: Nodes, parent: Nodes['type'] = 'root'): ReactNode {
   const content = 'children' in node
-    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child)}</Fragment>)
+    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, node.type)}</Fragment>)
     : null
 
   switch (node.type) {
@@ -20,12 +21,14 @@ function renderBlock(node: Nodes): ReactNode {
     case 'list': return node.ordered
       ? <ol start={node.start ?? 1}>{content}</ol>
       : <ul>{content}</ul>
-    case 'listItem': return <li>{content}</li>
+    case 'listItem': return <li className={needsMarker(node) ? 'outer-marker' : undefined}>{content}</li>
     case 'code': return <pre><code>{node.value}</code></pre>
     case 'inlineCode': return <code>{node.value}</code>
     case 'break': return <br/>
     // Keep user-supplied HTML inert and never fetch remote media.
-    case 'html':
+    case 'html': return parent === 'root' || parent === 'blockquote' || parent === 'listItem'
+      ? <div className="literal">{node.value}</div>
+      : node.value
     case 'text': return node.value
     case 'image':
     case 'imageReference': return node.alt

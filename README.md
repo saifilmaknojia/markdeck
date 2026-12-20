@@ -14,13 +14,16 @@ or focus it and use ← or →. Double-click or press Enter to reset its positio
 
 The preview and thumbnails support headings, paragraphs, lists, bold, italic
 and fenced code. A line of `---` inside code stays on the same slide.
-Fullscreen and PowerPoint export are planned.
+Click **Export** to download a 16:9 PowerPoint file. Headings, text, list
+items and code stay editable. Export runs locally. MarkDeck warns before
+exporting content that extends below the slide. Font substitution in
+PowerPoint can change wrapping. Fullscreen preview is planned.
 See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Amvp) for progress.
 
 ## Run locally
 
 With Node.js 26 and npm, run `npm ci` once, then `npm run dev` and open
-the local address Vite prints. Run `npm test` for the parser and cursor checks
+the local address Vite prints. Run `npm test` for the parser, layout and export checks
 and `npm run build` to type-check and build.
 
 ## Follow an edit through the code
@@ -38,6 +41,10 @@ and `npm run build` to type-check and build.
    keep their language tag for future highlighting.
 6. [style.css](src/style.css) sets layout, colors and fonts. Slide text
    scales with the width of each preview or thumbnail using `cqw` units.
+7. [powerpoint.ts](src/powerpoint.ts) measures a copy of each slide at a
+   fixed width so resizing the editor does not change the download. PptxGenJS
+   writes editable text boxes. JSZip removes duplicate paragraph settings
+   that PptxGenJS 4.0.1 writes on mixed-format lines.
 
 Try adding a line of `---` inside the last slide's code fence, then move it
 after the heading. [The tests](tests/slides.test.mjs) cover these slide boundaries.

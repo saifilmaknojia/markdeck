@@ -1,0 +1,136 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+import JSZip from 'jszip'
+import { parseSlides } from '../src/slides.ts'
+import { overflowingSlides, presentation, pptxFile, textBlocks } from '../src/powerpoint.ts'
+
+// Substitute fixed measurements for the browser and inspect the actual downloaded format.
+async function exportSlides(source) {
+  const slides = parseSlides(source)
+  const pages = slides.map(slide => ({
+    kind: 'content',
+    boxes: textBlocks(slide).map((_, i) => ({
+      x: 1, y: i + 1, w: 10, h: 1, fontSize: 20, lineSpacing: 24,
+      fontFace: slide.blocks[i]?.type === 'heading' ? 'Georgia' : 'Arial',
+      charSpacing: slide.blocks[i]?.type === 'heading' ? -2.88 : 0,
+      heading: i === 0, code: slide.blocks[i]?.type === 'code',
+    })),
+  }))
+  const file = await pptxFile(presentation(slides, pages, ''))
+  const zip = await JSZip.loadAsync(await file.arrayBuffer())
+  return Promise.all(zip.file(/^ppt\/slides\/slide\d+\.xml$/).map(slide => slide.async('string')))
+}
+
+// Native paragraphs must keep their original bullet even when styling changes mid-line.
+test('numbered items preserve emphasis, numbering and continuation lines', async () => {
+  const [xml] = await exportSlides('## Route\n3. Watch **sunrise** at the park\n   early\n4. *Hike* home')
+  assert.match(xml, /startAt="3"/)
+  assert.match(xml, /startAt="4"/)
+  assert.equal(xml.match(/<a:buAutoNum/g)?.length, 2)
+  assert.match(xml, / b="1"/)
+  assert.match(xml, / i="1"/)
+  assert.match(xml, /<a:br\/>/)
+  for (const para of xml.match(/<a:p>.*?<\/a:p>/gs)) {
+    assert.equal(para.match(/<a:pPr/g)?.length, 1)
+  }
+})
+
+// Verify slide order, literal text and editable, indented code in the PowerPoint archive.
+test('headings, bullets and fenced code stay editable', async () => {
+  const xml = await exportSlides('# Release notes\n\n---\n## Changes\n- Faster\n\n```js\n  a < b\n---\n```')
+  assert.equal(xml.length, 2)
+  assert.match(xml[0], /<a:t>Release notes<\/a:t>/)
+  assert.match(xml[1], /<a:buChar/)
+  assert.match(xml[1], /Consolas/)
+  assert.match(xml[1], /<a:t>  a &lt; b<\/a:t>/)
+  assert.match(xml[1], /<a:t>---<\/a:t>/)
+})
+
+// Warn only for actual overflow and report each affected slide once, using UI numbering.
+test('content beyond the bottom edge triggers a warning', () => {
+  assert.deepEqual(overflowingSlides([
+    { boxes: [{ y: 7, h: .5 }] },
+    { boxes: [{ y: 7, h: 1 }, { y: 8, h: 1 }] },
+  ]), [2])
+})
+
+async function slideRenderer(t) {
+  const vite = await createServer({
+    // Never replace lazy-loaded export dependencies in the running editor's cache.
+    cacheDir: 'node_modules/.vite-tests',
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    appType: 'custom',
+  })
+  t.after(() => vite.close())
+  const { Slide } = await vite.ssrLoadModule('/src/Slide.tsx')
+  return slide => renderToStaticMarkup(createElement(Slide, { slide, index: 0, sample: false }))
+}
+
+// Render real TSX so the test catches missing measurement targets in the preview.
+test('nested HTML gets one inert box per block while inline HTML stays in its paragraph', async t => {
+  const render = await slideRenderer(t)
+  const source = '> <div>hello</div>\n\n- <div>world</div>\n\nInline <b>text</b>'
+  const [slide] = parseSlides(source)
+  const html = render(slide)
+  assert.equal(html.match(/class="literal"/g)?.length, 2)
+  assert.match(html, /<p>Inline &lt;b&gt;text&lt;\/b&gt;<\/p>/)
+  const [xml] = await exportSlides(source)
+  assert.match(xml, /&lt;div&gt;hello&lt;\/div&gt;/)
+  assert.match(xml, /&lt;div&gt;world&lt;\/div&gt;/)
+})
+
+// PowerPoint stores letter spacing in hundredths of a point.
+test('heading text uses the measured face and tracking', async () => {
+  const [lead, listed] = await exportSlides('# Title\n\n---\n- # Heading')
+  assert.match(lead, /typeface="Georgia"/)
+  assert.match(lead, /spc="-288"/)
+  assert.match(listed, /typeface="Arial"/)
+  assert.doesNotMatch(listed, /typeface="Georgia"|spc="-288"/)
+})
+
+// Check actual OOXML insets in EMUs rather than assuming a CSS tuple order.
+test('code padding is 19.2pt horizontally and 15.36pt vertically', async () => {
+  const [xml] = await exportSlides('```\ncode\n```')
+  for (const side of ['l', 'r']) assert.ok(xml.includes(side + 'Ins="243840"'))
+  for (const side of ['t', 'b']) assert.ok(xml.includes(side + 'Ins="195072"'))
+})
+
+// A list item starting with another list needs two independent editable markers.
+test('a nested bullet preserves its outer number', async t => {
+  const render = await slideRenderer(t)
+  for (const source of ['3. - Nested', '3. > - Nested', '3. > > - Nested', '3. [ref]: /path\n   - Nested']) {
+    const [slide] = parseSlides(source)
+    const html = render(slide)
+    assert.equal(html.match(/class="outer-marker"|<p>/g)?.length, textBlocks(slide).length)
+    const [xml] = await exportSlides(source)
+    assert.match(xml, /<a:buAutoNum [^>]*startAt="3"/)
+    assert.match(xml, /<a:buChar/)
+    assert.match(xml, /<a:t>Nested<\/a:t>/)
+  }
+})
+
+// Empty items and nonstandard starts should not disappear or be renumbered to one.
+test('empty markers and zero-based numbering survive export', async () => {
+  const [empty, zero] = await exportSlides('-\n\n---\n0. Start')
+  assert.match(empty, /<a:buChar/)
+  assert.match(zero, /<a:t>0\. <\/a:t>/)
+})
+
+// Only --- splits slides. Other Markdown rules should become a visible shape.
+test('a horizontal rule adds a shape to the current content slide', async () => {
+  const [xml] = await exportSlides('Before\n\n***\n\nAfter')
+  assert.equal(xml.match(/<p:sp>/g)?.length, 4)
+})
+
+// A marker attached to a code box would inherit its fill and repeat for every line.
+test('a list marker stays outside the multiline code box', () => {
+  const [slide] = parseSlides('3. ```\n   first\n   second\n   ```')
+  const [marker, code] = textBlocks(slide)
+  assert.equal(marker.bullet.numberStartAt, 3)
+  assert.equal(code.bullet, undefined)
+  assert.equal(code.text[0].text, 'first\nsecond')
+})
