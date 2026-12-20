@@ -1,3 +1,4 @@
+import { presets, type Theme } from './themes'
 import { needsMarker } from './listMarker'
 import type { Nodes } from 'mdast'
 import { Fragment, memo, type ReactNode } from 'react'
@@ -41,9 +42,10 @@ interface SlideProps {
   slide: SlideData
   index: number
   sample: boolean
+  theme?: Theme
 }
 
-export const Slide = memo(function Slide({ slide, index, sample }: SlideProps) {
+export const Slide = memo(function Slide({ slide, index, sample, theme = presets.Minimal }: SlideProps) {
   const layout = layoutFor(slide, index, sample)
   const style = {
     aspectRatio: page.width + ' / ' + page.height,
@@ -51,6 +53,10 @@ export const Slide = memo(function Slide({ slide, index, sample }: SlideProps) {
     fontSize: layout.bodySize + 'cqw',
     textAlign: layout.align,
     justifyContent: 'safe ' + layout.vertical,
+    '--slide-bg': theme.background,
+    '--slide-text': theme.text,
+    '--slide-accent': theme.accent,
+    '--slide-font': theme.font,
     '--heading-size': layout.headingSize + 'cqw',
     '--heading-gap': layout.headingGap + 'cqw',
   }

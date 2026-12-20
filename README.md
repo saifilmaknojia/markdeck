@@ -10,6 +10,11 @@ Click the preview or a thumbnail and press ← or → to change slides.
 Double-click a thumbnail or press Shift+Enter on it to edit its Markdown. On desktop, drag the divider
 or focus it and use ← or →. Double-click or press Enter to reset its position.
 
+Use **Theme** to choose Minimal, Executive or Midnight. Change the deck font,
+accent, text and background colors, or reset the selected preset. The sun/moon
+switch changes the editor only. Code stays monospace. The untouched sample
+shows the desert with the default Minimal settings.
+
 ## Status
 
 The preview and thumbnails support headings, paragraphs, lists, bold, italic
@@ -41,7 +46,9 @@ and `npm run build` to type-check and build.
    keep their language tag for future highlighting.
 6. [style.css](src/style.css) sets layout, colors and fonts. Slide text
    scales with the width of each preview or thumbnail using `cqw` units.
-7. [powerpoint.ts](src/powerpoint.ts) measures a copy of each slide at a
+7. [ThemeMenu.tsx](src/ThemeMenu.tsx) edits the shared settings from
+   [themes.ts](src/themes.ts). Both preview and export use the same colors.
+8. [powerpoint.ts](src/powerpoint.ts) measures a copy of each slide at a
    fixed width so resizing the editor does not change the download. PptxGenJS
    writes editable text boxes. JSZip removes duplicate paragraph settings
    that PptxGenJS 4.0.1 writes on mixed-format lines.

@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './style.css'
 import { Divider, initialSplit } from './Divider'
+import { ThemeMenu } from './ThemeMenu'
+import { matchesPreset, presets } from './themes'
 import { Slide } from './Slide'
 import { contentStart, parseSlides, selectionCaret, slideAtCaret } from './slides'
 import desert from './desert.svg?raw'
@@ -25,6 +27,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 }
 
 function App() {
+  const [theme, setTheme] = useState(presets.Minimal)
   const [dark, setDark] = useState(false)
   const [source, setSource] = useState(sample)
   const [filename, setFilename] = useState('field-notes.md')
@@ -45,7 +48,7 @@ function App() {
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))
 
-  const showDesert = source === sample
+  const showDesert = source === sample && matchesPreset(theme, 'Minimal')
 
   // Scroll only the filmstrip, without moving the page or stealing editor focus.
   useEffect(() => {
@@ -103,7 +106,7 @@ function App() {
       if (overflow.length && !window.confirm(
         'Content extends beyond the slide edge on slides ' + overflow.join(', ') + '. Export anyway?'
       )) return
-      const deck = presentation(slides, pages, 'data:image/svg+xml;base64,' + btoa(desert))
+      const deck = presentation(slides, pages, 'data:image/svg+xml;base64,' + btoa(desert), theme)
       setDownloadUrl(URL.createObjectURL(await pptxFile(deck)))
     } catch {
       setError('Could not export this presentation. Your Markdown is unchanged.')
@@ -140,6 +143,10 @@ function App() {
         <path d="M6 17V7l5 6 5-6v10m5-10v10m-3-3 3 3 3-3" fill="none" stroke="white" strokeWidth="2"/>
       </svg>MarkDeck</h1>
       <span className="filename" title={filename}>{filename}</span>
+      <ThemeMenu theme={theme} disabled={exporting} onChange={next => {
+        setDownloadUrl('')
+        setTheme(next)
+      }}/>
       <button className="mode" aria-label={dark ? 'Use light mode' : 'Use dark mode'}
         onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/></button>
       <button className="export" disabled={!slides.length || loading || exporting} onClick={download}>
@@ -192,7 +199,7 @@ function App() {
         <div className="canvas" ref={preview} tabIndex={0} role="group"
           aria-label="Preview, use left and right arrows to change slides"
           onClick={event => event.currentTarget.focus({ preventScroll: true })}>
-          {slides.length ? <div className="paper"><Slide key={current} index={current} sample={showDesert} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
+          {slides.length ? <div className="paper"><Slide key={current} index={current} sample={showDesert} theme={theme} slide={slides[current]}/></div> : 'Start typing to preview your first slide.'}
         </div>
         <nav ref={strip} aria-label="Slides">
           {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
@@ -209,7 +216,7 @@ function App() {
               setSelection({ slide: i })
             }}
             onDoubleClick={() => editSlide(i)}>
-            <Slide slide={slide} index={i} sample={showDesert}/>
+            <Slide slide={slide} index={i} sample={showDesert} theme={theme}/>
             <span>{i + 1}</span>
           </button>)}
         </nav>

@@ -1,3 +1,4 @@
+import { presets, type Theme } from './themes.ts'
 import { needsMarker } from './listMarker.ts'
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
@@ -73,17 +74,20 @@ export interface Page {
   boxes: Box[]
 }
 
-export function presentation(slides: SlideData[], pages: Page[], desert: string) {
+export function presentation(slides: SlideData[], pages: Page[], desert: string, theme: Theme = presets.Minimal) {
   const deck = new PptxGenJS()
   deck.layout = 'LAYOUT_WIDE'
   deck.author = 'MarkDeck'
+  const ink = theme.text.slice(1)
+  const paper = theme.background.slice(1)
+  const accent = theme.accent.slice(1)
   slides.forEach((slide, i) => {
     const out = deck.addSlide()
     const { kind, boxes } = pages[i]
     const section = kind === 'section'
     const rect = (x: number, y: number, w: number, h: number, color: string) =>
       out.addShape(deck.ShapeType.rect, { x, y, w, h, fill: { color }, line: { transparency: 100 } })
-    out.background = { color: { cover: 'FFF3DB', section: '20214D', title: 'FFFFFF', content: 'FFFCF5' }[kind] }
+    out.background = { color: kind === 'cover' ? 'FFF3DB' : section ? ink : paper }
     if (kind === 'cover') {
       out.addShape(deck.ShapeType.ellipse, {
         x: width * .672, y: width * .112, w: width * .216, h: width * .216,
@@ -92,15 +96,15 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string)
       const subtitle = boxes.at(-1)!
       const y = subtitle.y + subtitle.h
       out.addImage({ data: desert, x: 0, y, w: width, h: height - y })
-    } else if (kind === 'content') rect(0, 0, width / 100, height, 'EB7757')
-    else if (kind === 'title') rect(boxes[0].x, boxes[0].y - width * .048, width * .09, width * .008, '5653DF')
+    } else if (kind === 'content') rect(0, 0, width / 100, height, accent)
+    else if (kind === 'title') rect(boxes[0].x, boxes[0].y - width * .048, width * .09, width * .008, accent)
 
     const blocks = textBlocks(slide)
     if (blocks.length !== boxes.length) throw new Error('Unexpected slide structure')
     blocks.forEach(({ text, bullet, rule }, j) => {
       const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code } = boxes[j]
       if (rule) {
-        rect(x, y, w, Math.max(h, 1 / 72), '20214D')
+        rect(x, y, w, Math.max(h, 1 / 72), ink)
         return
       }
       // PowerPoint automatic numbering only supports start values 1 through 32767.
@@ -118,10 +122,10 @@ export function presentation(slides: SlideData[], pages: Page[], desert: string)
         align: section ? 'center' : 'left', valign: 'top',
         fontFace: code ? mono : fontFace, charSpacing,
         bold: heading, fontSize, lineSpacing, paraSpaceAfter: 0, paraSpaceBefore: 0,
-        color: code || section ? 'FFFFFF' : '20214D',
+        color: code || section ? paper : ink,
         // PptxGenJS 4.0.1 uses left, right, bottom, top for text boxes.
         margin: code ? [19.2, 19.2, 15.36, 15.36] : 0,
-        fill: code ? { color: '20214D' } : undefined,
+        fill: code ? { color: ink } : undefined,
         bullet: bullet && !literal ? { ...bullet, indent } : undefined,
         fit: 'shrink',
       })
