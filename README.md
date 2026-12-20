@@ -7,7 +7,7 @@ or open a local `.md` file. Separate slides with `---` on its own line.
 Your content stays in your browser. Refreshing resets the sample deck.
 
 Click the preview or a thumbnail and press ← or → to change slides.
-Double-click a thumbnail to edit its Markdown. On desktop, drag the divider
+Double-click a thumbnail or press Shift+Enter on it to edit its Markdown. On desktop, drag the divider
 or focus it and use ← or →. Double-click or press Enter to reset its position.
 
 ## Status

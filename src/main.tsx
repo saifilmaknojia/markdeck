@@ -48,11 +48,17 @@ function App() {
     const nav = strip.current
     const thumb = nav?.children[current]
     if (!nav || !thumb) return
-    const bounds = nav.getBoundingClientRect()
-    const rect = thumb.getBoundingClientRect()
-    if (rect.left < bounds.left + 6) nav.scrollLeft += rect.left - bounds.left - 6
-    else if (rect.right > bounds.right - 6) nav.scrollLeft += rect.right - bounds.right + 6
-  }, [current, slides.length, split])
+    const reveal = () => {
+      const bounds = nav.getBoundingClientRect()
+      const rect = thumb.getBoundingClientRect()
+      if (rect.left < bounds.left + 6) nav.scrollLeft += rect.left - bounds.left - 6
+      else if (rect.right > bounds.right - 6) nav.scrollLeft += rect.right - bounds.right + 6
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [current, slides.length])
 
   function editSlide(index: number) {
     const field = editor.current!
@@ -151,7 +157,14 @@ function App() {
         </div>
         <nav ref={strip} aria-label="Slides">
           {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}`} aria-pressed={i===current}
-            title="Double-click to edit this slide"
+            title="Double-click or press Shift+Enter to edit this slide"
+            aria-keyshortcuts="Shift+Enter"
+            onKeyDown={event => {
+              if (event.shiftKey && event.key === 'Enter') {
+                event.preventDefault()
+                editSlide(i)
+              }
+            }}
             onClick={event => {
               event.currentTarget.focus({ preventScroll: true })
               setSelection({ slide: i })

@@ -1,5 +1,5 @@
 import type { Nodes } from 'mdast'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, memo, type ReactNode } from 'react'
 import type { SlideData } from './slides'
 import { layoutFor, page } from './layout'
 
@@ -40,7 +40,7 @@ interface SlideProps {
   sample: boolean
 }
 
-export function Slide({ slide, index, sample }: SlideProps) {
+export const Slide = memo(function Slide({ slide, index, sample }: SlideProps) {
   const layout = layoutFor(slide, index, sample)
   const style = {
     aspectRatio: page.width + ' / ' + page.height,
@@ -55,4 +55,4 @@ export function Slide({ slide, index, sample }: SlideProps) {
   return <div className={'slide ' + (layout.desert ? 'cover' : layout.kind)} style={style}>
     {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block)}</Fragment>)}
   </div>
-}
+})
