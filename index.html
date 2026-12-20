@@ -8,5 +8,15 @@
   <body style="margin:0">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- Cloudflare Web Analytics for the live site only. -->
+    <script>
+      if (window.location.hostname === 'markdeck.saifilmaknojia.workers.dev') {
+        const beacon = document.createElement('script')
+        beacon.type = 'module'
+        beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js'
+        beacon.dataset.cfBeacon = JSON.stringify({ token: '51ecb62119654f3fbd7453bc109b491a' })
+        document.body.append(beacon)
+      }
+    </script>
   </body>
 </html>
