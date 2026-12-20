@@ -1,25 +1,27 @@
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import JSZip from 'jszip'
+import { presets, matchesPreset } from '../src/themes.ts'
 import { parseSlides } from '../src/slides.ts'
 import { overflowingSlides, presentation, pptxFile, textBlocks } from '../src/powerpoint.ts'
 
 // Substitute fixed measurements for the browser and inspect the actual downloaded format.
-async function exportSlides(source) {
+async function exportSlides(source, theme) {
   const slides = parseSlides(source)
   const pages = slides.map(slide => ({
     kind: 'content',
     boxes: textBlocks(slide).map((_, i) => ({
       x: 1, y: i + 1, w: 10, h: 1, fontSize: 20, lineSpacing: 24,
-      fontFace: slide.blocks[i]?.type === 'heading' ? 'Georgia' : 'Arial',
+      fontFace: theme?.font ?? (slide.blocks[i]?.type === 'heading' ? 'Georgia' : 'Arial'),
       charSpacing: slide.blocks[i]?.type === 'heading' ? -2.88 : 0,
       heading: i === 0, code: slide.blocks[i]?.type === 'code',
     })),
   }))
-  const file = await pptxFile(presentation(slides, pages, ''))
+  const file = await pptxFile(presentation(slides, pages, '', theme))
   const zip = await JSZip.loadAsync(await file.arrayBuffer())
   return Promise.all(zip.file(/^ppt\/slides\/slide\d+\.xml$/).map(slide => slide.async('string')))
 }
@@ -67,7 +69,7 @@ async function slideRenderer(t) {
   })
   t.after(() => vite.close())
   const { Slide } = await vite.ssrLoadModule('/src/Slide.tsx')
-  return slide => renderToStaticMarkup(createElement(Slide, { slide, index: 0, sample: false }))
+  return (slide, theme) => renderToStaticMarkup(createElement(Slide, { slide, theme, index: 0 }))
 }
 
 // Render real TSX so the test catches missing measurement targets in the preview.
@@ -133,4 +135,42 @@ test('a list marker stays outside the multiline code box', () => {
   assert.equal(marker.bullet.numberStartAt, 3)
   assert.equal(code.bullet, undefined)
   assert.equal(code.text[0].text, 'first\nsecond')
+})
+
+// Use a copy to simulate reverting a customization manually instead of clicking Reset.
+test('reset state follows the values of the selected preset', () => {
+  assert.ok(matchesPreset({ ...presets.Minimal }, 'Minimal'))
+  assert.ok(!matchesPreset({ ...presets.Minimal, accent: '#ff0000' }, 'Minimal'))
+})
+
+// The rendered slide and the archived PowerPoint should use the same theme settings.
+test('presets and custom colors reach the preview and editable PowerPoint slide', async t => {
+  const render = await slideRenderer(t)
+  const [slide] = parseSlides('## Notes\nA paragraph')
+  for (const theme of [...Object.values(presets), {
+    text: '#102030', background: '#fedcba', accent: '#ab5641', font: 'Times New Roman',
+  }]) {
+    const html = render(slide, theme)
+    const [xml] = await exportSlides('## Notes\nA paragraph', theme)
+    for (const value of Object.values(theme)) {
+      assert.ok(html.includes(value))
+      assert.ok(xml.toLowerCase().includes(value.replace('#', '').toLowerCase()))
+    }
+  }
+})
+
+// Each bundled illustration belongs behind editable PowerPoint text.
+test('sample exports embed the chosen artwork and an editable heading', async () => {
+  for (const name of ['desert', 'dunes', 'night']) {
+    const svg = readFileSync(new URL('../src/' + name + '.svg', import.meta.url), 'utf8')
+    const cover = 'data:image/svg+xml;base64,' + btoa(svg)
+    const pages = [{ kind: 'cover', boxes: [{
+      x: 1, y: 1, w: 10, h: 2, heading: true, fontFace: 'Georgia', fontSize: 60,
+    }] }]
+    const file = await pptxFile(presentation(parseSlides('# Field notes'), pages, cover))
+    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    assert.equal(await zip.file(/\.svg$/)[0].async('string'), svg)
+    const xml = await zip.file('ppt/slides/slide1.xml').async('string')
+    assert.match(xml, /<p:pic>.*<a:t>Field notes<\/a:t>/s)
+  }
 })
