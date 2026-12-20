@@ -1,3 +1,4 @@
+import { needsMarker } from './listMarker'
 import type { Nodes } from 'mdast'
 import { Fragment, memo, type ReactNode } from 'react'
 import type { SlideData } from './slides'
@@ -20,7 +21,7 @@ function renderBlock(node: Nodes, parent: Nodes['type'] = 'root'): ReactNode {
     case 'list': return node.ordered
       ? <ol start={node.start ?? 1}>{content}</ol>
       : <ul>{content}</ul>
-    case 'listItem': return <li>{content}</li>
+    case 'listItem': return <li className={needsMarker(node) ? 'outer-marker' : undefined}>{content}</li>
     case 'code': return <pre><code>{node.value}</code></pre>
     case 'inlineCode': return <code>{node.value}</code>
     case 'break': return <br/>

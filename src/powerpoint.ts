@@ -1,3 +1,4 @@
+import { needsMarker } from './listMarker.ts'
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
 import type { Nodes } from 'mdast'
@@ -34,7 +35,7 @@ export function textBlocks(slide: SlideData) {
       node.children.forEach((item, i) => {
         const first = blocks.length
         // A nested list uses its own bullet. Give the parent a separate editable marker.
-        if (item.children[0]?.type === 'list') blocks.push({ text: [{ text: '\u00a0' }] })
+        if (needsMarker(item)) blocks.push({ text: [{ text: '\u00a0' }] })
         item.children.forEach(visit)
         if (blocks[first] && !blocks[first].bullet) {
           blocks[first].bullet = node.ordered
@@ -145,7 +146,7 @@ export function measure(strip: HTMLElement): Page[] {
       const copy = thumbnail.cloneNode(true) as HTMLElement
       paper.replaceChildren(copy)
       const origin = copy.getBoundingClientRect()
-      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,.literal,li:has(> :is(ol,ul):first-child)'), el => {
+      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,.literal,li.outer-marker'), el => {
         const bounds = el.getBoundingClientRect()
         const style = getComputedStyle(el)
         return {

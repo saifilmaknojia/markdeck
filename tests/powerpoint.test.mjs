@@ -57,8 +57,7 @@ test('content beyond the bottom edge triggers a warning', () => {
   ]), [2])
 })
 
-// Render real TSX so the test catches missing measurement targets in the preview.
-test('nested HTML gets one inert box per block while inline HTML stays in its paragraph', async t => {
+async function slideRenderer(t) {
   const vite = await createServer({
     // Never replace lazy-loaded export dependencies in the running editor's cache.
     cacheDir: 'node_modules/.vite-tests',
@@ -68,9 +67,15 @@ test('nested HTML gets one inert box per block while inline HTML stays in its pa
   })
   t.after(() => vite.close())
   const { Slide } = await vite.ssrLoadModule('/src/Slide.tsx')
+  return slide => renderToStaticMarkup(createElement(Slide, { slide, index: 0, sample: false }))
+}
+
+// Render real TSX so the test catches missing measurement targets in the preview.
+test('nested HTML gets one inert box per block while inline HTML stays in its paragraph', async t => {
+  const render = await slideRenderer(t)
   const source = '> <div>hello</div>\n\n- <div>world</div>\n\nInline <b>text</b>'
   const [slide] = parseSlides(source)
-  const html = renderToStaticMarkup(createElement(Slide, { slide, index: 0, sample: false }))
+  const html = render(slide)
   assert.equal(html.match(/class="literal"/g)?.length, 2)
   assert.match(html, /<p>Inline &lt;b&gt;text&lt;\/b&gt;<\/p>/)
   const [xml] = await exportSlides(source)
@@ -95,9 +100,15 @@ test('code padding is 19.2pt horizontally and 15.36pt vertically', async () => {
 })
 
 // A list item starting with another list needs two independent editable markers.
-test('a nested bullet preserves its outer number', async () => {
-  const [xml] = await exportSlides('3. - Nested')
-  assert.match(xml, /<a:buAutoNum [^>]*startAt="3"/)
-  assert.match(xml, /<a:buChar/)
-  assert.match(xml, /<a:t>Nested<\/a:t>/)
+test('a nested bullet preserves its outer number', async t => {
+  const render = await slideRenderer(t)
+  for (const source of ['3. - Nested', '3. > - Nested', '3. > > - Nested']) {
+    const [slide] = parseSlides(source)
+    const html = render(slide)
+    assert.equal(html.match(/class="outer-marker"|<p>/g)?.length, textBlocks(slide).length)
+    const [xml] = await exportSlides(source)
+    assert.match(xml, /<a:buAutoNum [^>]*startAt="3"/)
+    assert.match(xml, /<a:buChar/)
+    assert.match(xml, /<a:t>Nested<\/a:t>/)
+  }
 })
