@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { slideAtCaret, selectionCaret, parseSlides, imageInsertionOffset } from '../src/slides.ts'
+import { slideImageSources } from '../src/images.ts'
+
+test('cell images become alt text without consuming the slide image budget', () => {
+  const [slide] = parseSlides('![Visible](visible.png)\n\n| Images |\n| --- |\n| **![Caption](cell.png)** and ![][ref] |\n\n[ref]: reference.png')
+  assert.deepEqual(slideImageSources(slide), ['visible.png'])
+  const children = slide.blocks[1].children[1].children[0].children
+  assert.equal(children[0].children[0].value, 'Caption')
+  assert.equal(children[2].value, 'Image unavailable')
+})
 
 test('table delimiters stay within slides and uneven cells preserve content', () => {
   const source = '| Left | Right |\n| :--- | ---: |\n| **one** | `two` |\n| short |\n| a | b | extra |\n\n---\nAfter'

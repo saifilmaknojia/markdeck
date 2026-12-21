@@ -46,15 +46,22 @@ function imageRows(root: ReturnType<typeof parser.parse>) {
   collect(root)
 
   // Resolve references across the whole document, including links inside cells.
-  function references(node: Nodes): Nodes {
+  function references(node: Nodes, inTable = false): Nodes {
+    // Cells are editable text in both outputs. Exclude their images from loading
+    // controls and the height budget for actual image rows elsewhere on the slide.
+    if (inTable && (node.type === 'image' || node.type === 'imageReference')) {
+      return { type: 'text', value: node.alt || 'Image unavailable', position: node.position }
+    }
     if (node.type === 'linkReference') {
       const definition = definitions.get(node.identifier)
       if (definition) return {
         type: 'link', url: definition.url, title: definition.title,
-        children: node.children.map(references) as PhrasingContent[], position: node.position,
+        children: node.children.map(child => references(child, inTable)) as PhrasingContent[], position: node.position,
       }
     }
-    if ('children' in node) return { ...node, children: node.children.map(references) } as Nodes
+    if ('children' in node) return {
+      ...node, children: node.children.map(child => references(child, inTable || node.type === 'table')),
+    } as Nodes
     return node
   }
 

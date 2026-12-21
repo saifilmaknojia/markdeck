@@ -9,9 +9,9 @@ import { safeLink } from './links'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
 function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: number,
-  parent: Nodes['type'] = 'root', leadingHeading = false, interactive = true, inTable = false): ReactNode {
+  parent: Nodes['type'] = 'root', leadingHeading = false, interactive = true): ReactNode {
   const content = 'children' in node && node.type !== 'table'
-    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type, false, interactive, inTable)}</Fragment>)
+    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type, false, interactive)}</Fragment>)
     : null
 
   switch (node.type) {
@@ -30,10 +30,10 @@ function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: 
     }
     case 'table': return <table><thead><tr>{node.children[0].children.map((cell, i) =>
       <th key={i} scope="col" style={{ textAlign: node.align?.[i] ?? 'left' }}>
-        {cell.children.map((child, j) => <Fragment key={j}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive, true)}</Fragment>)}
+        {cell.children.map((child, j) => <Fragment key={j}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive)}</Fragment>)}
       </th>)}</tr></thead><tbody>{node.children.slice(1).map((row, i) =>
       <tr key={i}>{row.children.map((cell, j) => <td key={j} style={{ textAlign: node.align?.[j] ?? 'left' }}>
-        {cell.children.map((child, k) => <Fragment key={k}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive, true)}</Fragment>)}
+        {cell.children.map((child, k) => <Fragment key={k}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive)}</Fragment>)}
       </td>)}</tr>)}</tbody></table>
     case 'list': return node.ordered
       ? <ol start={node.start ?? 1}>{content}</ol>
@@ -48,8 +48,6 @@ function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: 
       : node.value
     case 'text': return node.value
     case 'image': {
-      // Table cells remain editable text; image alt text also survives export.
-      if (inTable) return node.alt || 'Image unavailable'
       const image = images?.get(imageKey(node.url) ?? '')
       if (!image) return node.alt || 'Image unavailable'
       const width = imageHeight * image.width / image.height
