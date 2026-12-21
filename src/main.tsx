@@ -20,6 +20,7 @@ const icons = {
   moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
   folder: 'M3 18V5h7l2 2h8v3M3 19l3-9h16l-3 9z',
+  image: 'M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M9.5 8.5a1 1 0 1 0-2 0 1 1 0 0 0 2 0z',
   prev: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   fullscreen: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
@@ -297,7 +298,7 @@ function App() {
           <button disabled={loading || exporting || loadingImages} aria-haspopup="dialog" onClick={() => {
             setImageUrlError('')
             imageDialog.current?.showModal()
-          }}>Add image</button>
+          }}><Icon name="image"/>Add image</button>
         </div>
         <input ref={imageInput} hidden type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp"
           onChange={event => {
