@@ -81,7 +81,7 @@ export const Slide = memo(function Slide({ slide, index, cover, theme = presets[
 
   return <div className={'slide ' + (layout.illustrated ? 'cover' : layout.kind)} style={style}>
     {slide.blocks.map((block, i) => <Fragment key={i}>
-      {renderBlock(block, images, imageHeight, 'root', i === slide.leadingHeading?.blockIndex)}
+      {renderBlock(block, images, imageHeight, 'root', slide.leadingHeading?.blockIndices.includes(i))}
     </Fragment>)}
   </div>
 })

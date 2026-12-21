@@ -195,3 +195,24 @@ test('portrait image rows reserve space for their gaps', async ({ page }) => {
   await expect(preview.getByRole('img')).toHaveCount(7)
   await expect(page.locator('.overflow-warning')).toBeEmpty()
 })
+
+test('both sides of an image in a leading heading keep title styling', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill(
+    '# Before ![Photo](photo.png) After\n\n## Separate heading',
+  )
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  await expect(preview.locator('.slide.title .leading-heading')).toHaveText(['Before', 'After'])
+  await expect(preview.getByRole('heading', { name: 'Separate heading' })).not.toHaveClass('leading-heading')
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const pptx = await JSZip.loadAsync(await readFile((await (await download).path())!))
+  const slide = await pptx.file('ppt/slides/slide1.xml')!.async('string')
+  const fontSizes = new Map(Array.from(
+    slide.matchAll(/<a:r><a:rPr [^>]*sz="(\d+)"[^>]*>.*?<\/a:rPr><a:t>([^<]+)<\/a:t><\/a:r>/g),
+    ([, size, text]) => [text, Number(size)],
+  ))
+  expect(fontSizes.get('Before')).toBeGreaterThan(fontSizes.get('Separate heading')!)
+  expect(fontSizes.get('After')).toBe(fontSizes.get('Before'))
+})

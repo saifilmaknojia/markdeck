@@ -8,7 +8,7 @@ export interface SlideData {
   /** Editor offset immediately after the preceding separator, or zero at the start. */
   start: number
   blocks: RootContent[]
-  leadingHeading?: { depth: number, blockIndex: number, standalone: boolean }
+  leadingHeading?: { depth: number, blockIndices: number[], standalone: boolean }
 }
 
 function trimImageBoundary(row: PhrasingContent[], leading: boolean): PhrasingContent[] {
@@ -113,7 +113,8 @@ export function parseSlides(source: string): SlideData[] {
     if (first.type === 'heading') {
       slide.leadingHeading = {
         depth: first.depth,
-        blockIndex: content.findIndex(block => block.type === 'heading' && block.position === first.position),
+        blockIndices: content.flatMap((block, index) =>
+          block.type === 'heading' && block.position === first.position ? [index] : []),
         standalone: blocks.length === 1,
       }
     }
