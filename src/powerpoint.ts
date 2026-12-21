@@ -120,12 +120,17 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
       if (table) {
         const measured = boxes[j].table
         if (!measured) throw new Error('Missing table measurements')
+        const border = (color: string): PptxGenJS.BorderProps => ({ type: 'solid', color, pt: measured.border })
         out.addTable(table.children.map((row, rowIndex) => row.children.map((cell, columnIndex) => ({
           text: cell.children.flatMap(child => runs(child, { color: rowIndex === 0 ? paper : ink })),
           options: {
             bold: rowIndex === 0, color: rowIndex === 0 ? paper : ink,
             fill: { color: rowIndex === 0 ? ink : paper },
             align: table.align?.[columnIndex] ?? 'left',
+            border: rowIndex === 0 ? [
+              border(ink), border(columnIndex < row.children.length - 1 ? paper : ink),
+              border(ink), border(columnIndex > 0 ? paper : ink),
+            ] as PptxGenJS.TableCellProps['border'] : undefined,
             lineSpacing, paraSpaceAfter: 0, paraSpaceBefore: 0,
           },
         }))), {
