@@ -65,7 +65,7 @@ test('local and opted-in remote images share preview geometry and embed in Power
   })
   const photoRequest = page.waitForRequest('https://images.example/photo.png', { timeout: 5000 })
   try {
-    await page.getByRole('button', { name: 'Load remote images' }).click()
+    await page.getByRole('button', { name: 'Load 3 linked images' }).click()
     await photoRequest
   } finally {
     slowResponse.resolve()
@@ -240,4 +240,43 @@ test('both sides of an image in a leading heading keep title styling', async ({ 
   ))
   expect(fontSizes.get('Before')).toBeGreaterThan(fontSizes.get('Separate heading')!)
   expect(fontSizes.get('After')).toBe(fontSizes.get('Before'))
+})
+
+test('Add image inserts editable links for local files and approved HTTPS URLs', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.getByRole('textbox', { name: 'Markdown' })
+  // A separator directly after text is also valid and must stay after the new image.
+  await editor.fill('First slide\n---\nSecond slide')
+  await page.getByRole('button', { name: 'Slide 1', exact: true }).click()
+  const add = page.getByRole('button', { name: 'Add image', exact: true })
+  await add.click()
+  const dialog = page.getByRole('dialog', { name: 'Add image' })
+  await expect(dialog.getByRole('button', { name: 'Choose image file' })).toBeVisible()
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  const bytes = Buffer.from(png, 'base64')
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'Trail map.png', mimeType: 'image/png', buffer: bytes,
+  })
+  await expect(dialog).toBeHidden()
+  await expect(editor).toHaveValue(/First slide\s+!\[Trail map\]\(<Trail%20map\.png>\)\s+---\nSecond slide/)
+  const preview = page.getByRole('group', { name: /Preview, use left and right arrows/ })
+  await expect(preview.getByRole('img', { name: 'Trail map' })).toBeVisible()
+
+  const url = 'https://images.example/remote.png'
+  let requests = 0
+  await page.route(url, async route => {
+    requests++
+    await route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: bytes })
+  })
+  await add.click()
+  await dialog.getByRole('textbox', { name: 'Image URL' }).fill(url)
+  expect(requests).toBe(0)
+  await dialog.getByRole('button', { name: 'Load and insert' }).click()
+  await expect(editor).toHaveValue(/!\[Image\]\(<https:\/\/images\.example\/remote\.png>\)/)
+  await expect(preview.getByRole('img', { name: 'Image', exact: true })).toBeVisible()
+  expect(requests).toBe(1)
+
+  await editor.fill('![Attach this](missing.png)\n\n![Load this](https://images.example/other.png)')
+  await expect(page.getByRole('button', { name: 'Choose files for local image links' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Load linked image', exact: true })).toBeVisible()
 })

@@ -20,15 +20,20 @@ starry sky. Editing the sample or customizing the preset gives a clean title.
 
 ## Add images
 
-- For a local image, write `![Trail map](assets/trail.png)`, click **Add local images**,
-  and choose `trail.png`. The browser requires you to select each file.
-  Use a unique filename for each distinct path in the deck.
-- For a remote image, write `![Trail map](https://example.com/trail.png)` and click
-  **Load remote images**. This contacts the linked hosts, which can see your IP address.
+Click **Add image** beside **Open**. Choose a local file or paste a direct HTTPS
+image URL and click **Load and insert**. MarkDeck inserts an editable Markdown
+image link into the selected slide.
+
+- For a local link you typed, such as `![Trail map](assets/trail.png)`, click
+  **Choose files for local image links** and choose `trail.png`. Use a unique
+  filename for each distinct path in the deck.
+- For a remote image link you typed, click **Load linked image** below the editor toolbar.
+  Loading a linked image contacts its host, which can see your IP address.
   MarkDeck sends requests without cookies or a referrer. The host must allow
   cross-origin access over HTTPS and serve the image directly.
 - PNG, JPEG, GIF, and WebP files up to 10 MB and 16 megapixels are supported. Animated images use
-  a still frame. MarkDeck fits images to the slide while keeping their proportions
+  a still frame. MarkDeck reduces images to at most 1,920 pixels on their longest side,
+  fits them to the slide while keeping their proportions,
   and embeds the loaded image bytes in the PowerPoint file. Missing or invalid
   images use their alt text, or “Image unavailable” if the alt text is empty.
 

@@ -210,8 +210,30 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
 }
 .slide code { font-family: "Andale Mono", Consolas, "Liberation Mono", monospace }
 .slide .markdown-image { display: block; height: auto }
-.image-actions { min-height: 0; flex-wrap: wrap }
-.image-actions p { margin: 0; padding: 0 }
+.image-actions { min-height: 0; flex-wrap: wrap; padding-block: 6px }
+.image-actions > :first-child { margin-right: 0 }
+.image-actions button, .image-dialog > button { border: 1px solid var(--line); background: var(--bg) }
+.image-actions p, .image-dialog p { margin: 0; padding: 0 }
+.image-dialog {
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--bg);
+}
+.image-dialog h2 { margin: 0 0 12px; font-size: 16px }
+.image-dialog form { display: grid; gap: 8px; margin-top: 14px }
+.image-dialog input {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+}
+.image-dialog-actions { display: flex; justify-content: end; gap: 8px }
 .slide :is(h1,h2,h3,h4,h5,h6) { margin: 0 0 2cqw; font-size: 1.3em }
 .slide > :is(h1,h2,h3,h4,h5,h6):first-child, .slide > .leading-heading { display: block; font: 600 var(--heading-size)/1.1 var(--slide-font), sans-serif; letter-spacing: -.3cqw; margin-bottom: var(--heading-gap) }
 .title { box-shadow: none }

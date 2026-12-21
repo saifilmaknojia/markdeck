@@ -28,8 +28,9 @@ No account, backend, database or AI service is required.
 
 ## Markdown images
 
-Standard Markdown image links and references render as image rows. Users
-select local files or explicitly request remote images over HTTPS. MarkDeck
+Standard Markdown image links and references render as image rows. The
+**Add image** button inserts a Markdown link from a selected file or HTTPS URL.
+Users can also type links directly and attach or load their images. MarkDeck
 loads supported raster formats in the browser and uses the same aspect ratio
 and slide layout for previews and embedded PowerPoint pictures. Unavailable
 images render their alt text. See [Add images](README.md#add-images) for

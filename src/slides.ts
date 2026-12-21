@@ -137,7 +137,12 @@ export function parseSlides(source: string): SlideData[] {
       if (/^ {0,3}---[ \t]*$/.test(line)) {
         // Markdown treats "text" immediately above --- as a Setext heading.
         // MarkDeck keeps the text as a paragraph and uses the underline as a break.
-        if (block.type === 'heading') blocks.push({ type: 'paragraph', children: block.children, position: block.position })
+        if (block.type === 'heading') {
+          const position = block.position!
+          blocks.push({ type: 'paragraph', children: block.children, position: {
+            ...position, end: { line: position.end.line, column: 1, offset: lineStart },
+          } })
+        }
         appendSlide()
         blocks = []
         start = lineStart + line.indexOf('---') + 3

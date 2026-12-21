@@ -57,6 +57,9 @@ function App() {
   const previewButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
+  const insertImageInput = useRef<HTMLInputElement>(null)
+  const imageDialog = useRef<HTMLDialogElement>(null)
+  const [imageUrlError, setImageUrlError] = useState('')
   const [images, setImages] = useState<SlideImages>(new Map())
   const [loadingImages, setLoadingImages] = useState(false)
   const [imageMessage, setImageMessage] = useState('')
@@ -65,7 +68,7 @@ function App() {
   const slides = useMemo(() => parseSlides(source), [source])
   const imageSources = useMemo(() => slides.map(slideImageSources), [slides])
   const sources = imageSources.flat()
-  const hasLocalImages = sources.some(localImageName)
+  const missingLocalImages = sources.some(source => localImageName(source) && !images.has(imageKey(source) ?? ''))
   const remoteImages = [...new Set(sources.flatMap(source => remoteImageUrl(source) ?? []))]
     .filter(url => !images.has(url))
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
@@ -220,6 +223,27 @@ function App() {
     setLoadingImages(false)
   }
 
+  function insertImage(alt: string, destination: string) {
+    const field = editor.current!
+    const blocks = slides[current]?.blocks ?? []
+    const caret = field.selectionEnd
+    const block = blocks.find(block =>
+      caret >= (block.position?.start.offset ?? Infinity) && caret <= (block.position?.end.offset ?? -1))
+    const offset = (block ?? blocks.at(-1))?.position?.end.offset ?? source.length
+    const label = alt.replace(/[\r\n]/g, ' ').replace(/[\\\[\]]/g, '\\$&')
+    const url = destination.replace(/[<>\\]/g, character => '%' + character.charCodeAt(0).toString(16))
+    const before = offset > 0 ? '\n\n' : ''
+    const after = offset < source.length ? '\n\n' : ''
+    field.setRangeText(`${before}![${label}](<${url}>)${after}`, offset, offset, 'end')
+    imageDialog.current?.close()
+    field.focus()
+    field.setSelectionRange(offset + before.length, offset + before.length)
+    setSource(field.value)
+    setSelection({ caret: offset + before.length })
+    setDownloadUrl('')
+    setImageMessage('')
+  }
+
   async function open(file: File) {
     if (!/\.md$/i.test(file.name)) {
       setError('Choose a Markdown (.md) file.')
@@ -270,21 +294,26 @@ function App() {
             if (file) void open(file)
           }}/>
           <button disabled={loading || exporting || loadingImages} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
+          <button disabled={loading || exporting || loadingImages} aria-haspopup="dialog" onClick={() => {
+            setImageUrlError('')
+            imageDialog.current?.showModal()
+          }}>Add image</button>
         </div>
-        {(hasLocalImages || remoteImages.length > 0 || loadingImages || imageMessage) && <div className="bar image-actions">
-          {hasLocalImages && <>
-            <input ref={imageInput} hidden type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp"
-              onChange={event => {
-                const files = Array.from(event.currentTarget.files ?? [])
-                event.currentTarget.value = ''
-                if (!files.length) return
-                const matched = matchLocalImages(files, sources)
-                void loadImages(matched, decodeSlideImage, files.length - matched.length)
-              }}/>
-            <button disabled={loading || exporting || loadingImages} onClick={() => imageInput.current?.click()}>Add local images</button>
-          </>}
+        <input ref={imageInput} hidden type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp"
+          onChange={event => {
+            const files = Array.from(event.currentTarget.files ?? [])
+            event.currentTarget.value = ''
+            if (!files.length) return
+            const matched = matchLocalImages(files, sources)
+            void loadImages(matched, decodeSlideImage, files.length - matched.length)
+          }}/>
+        {(missingLocalImages || remoteImages.length > 0 || loadingImages || imageMessage) && <div className="bar image-actions">
+          {missingLocalImages && <button disabled={loading || exporting || loadingImages}
+            onClick={() => imageInput.current?.click()}>Choose files for local image links</button>}
           {remoteImages.length > 0 && <button disabled={loading || exporting || loadingImages}
-            onClick={() => void loadImages(remoteImages.map(url => [url, url]), fetchSlideImage)}>Load remote images</button>}
+            onClick={() => void loadImages(remoteImages.map(url => [url, url]), fetchSlideImage)}>
+            Load {remoteImages.length === 1 ? 'linked image' : `${remoteImages.length} linked images`}
+          </button>}
           {(loadingImages || imageMessage) && <p role="status">{loadingImages ? 'Loading images…' : imageMessage}</p>}
         </div>}
         {downloadUrl && <div role="status">PowerPoint ready.{' '}
@@ -344,6 +373,40 @@ function App() {
         </nav>
       </section>
     </main>
+    <dialog ref={imageDialog} className="image-dialog" aria-labelledby="add-image-title"
+      onClose={event => event.currentTarget.querySelector('form')?.reset()}>
+      <h2 id="add-image-title">Add image</h2>
+      <input ref={insertImageInput} hidden type="file" accept="image/png,image/jpeg,image/gif,image/webp"
+        onChange={event => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (!file) return
+          const destination = encodeURIComponent(file.name)
+          insertImage(file.name.replace(/\.[^.]+$/, ''), destination)
+          void loadImages([['local:' + file.name, file]], decodeSlideImage)
+        }}/>
+      <button onClick={() => insertImageInput.current?.click()}>Choose image file</button>
+      <form onSubmit={event => {
+        event.preventDefault()
+        const value = new FormData(event.currentTarget).get('url')
+        const url = typeof value === 'string' ? remoteImageUrl(value.trim()) : undefined
+        if (!url) {
+          setImageUrlError('Enter a direct HTTPS image URL.')
+          return
+        }
+        insertImage('Image', url)
+        if (!images.has(url)) void loadImages([[url, url]], fetchSlideImage)
+      }}>
+        <label htmlFor="image-url">Image URL</label>
+        <input id="image-url" name="url" type="url" placeholder="https://" required
+          onChange={() => setImageUrlError('')}/>
+        {imageUrlError && <p role="alert">{imageUrlError}</p>}
+        <div className="image-dialog-actions">
+          <button type="button" onClick={() => imageDialog.current?.close()}>Cancel</button>
+          <button className="export" type="submit">Load and insert</button>
+        </div>
+      </form>
+    </dialog>
     <dialog ref={playback} className="playback" aria-label="Fullscreen slide preview"
       onKeyDown={event => slideArrow(event, selectPlaybackSlide)}
       onCancel={event => {
