@@ -19,14 +19,13 @@ or dependency changes first. Handle routine implementation decisions directly.
 - Run relevant checks defined in package.json, including type checks, lint,
   tests and production build when available. Prefer programmatic tests; inspect
   the UI in a browser when needed, using targeted screenshots and existing tabs.
-- For small changes, work solo. For substantial logic changes, delegate an
-  independent review using $markdeck-review. For user-visible behavior or
-  export changes, delegate QA using $markdeck-validate when it adds value.
-- Give each subagent the issue, diff scope and acceptance criteria. Run them
-  in parallel when independent. Only the lead edits tracked files or GitHub.
-  Divide checks between implementation, QA and review to avoid redundant tests.
-- If delegation is unavailable, perform the checks locally and say so.
-  Investigate findings, fix confirmed defects and rerun affected checks.
+- Work solo by default. The main agent handles implementation, testing,
+  validation and self-review. Do not spawn subagents or automatically invoke
+  $markdeck-review or $markdeck-validate unless explicitly requested by the user.
+- When delegation is requested, give each subagent the issue, diff scope and
+  acceptance criteria. Run them in parallel when independent. Only the lead
+  edits tracked files or GitHub. Divide checks to avoid redundant tests.
+- Investigate findings, fix confirmed defects and rerun affected checks.
 
 ## Overnight tasks
 
