@@ -12,6 +12,7 @@ import desert from './desert.svg?raw'
 import dunes from './dunes.svg?raw'
 import night from './night.svg?raw'
 import sample from './sample.md?raw'
+import sampleLandscape from './sample-landscape.png?inline'
 
 const artwork: Record<Preset, string> = { Minimal: dunes, Executive: desert, Midnight: night }
 const presetNames = Object.keys(artwork) as Preset[]
@@ -61,7 +62,9 @@ function App() {
   const insertImageInput = useRef<HTMLInputElement>(null)
   const imageDialog = useRef<HTMLDialogElement>(null)
   const [imageUrlError, setImageUrlError] = useState('')
-  const [images, setImages] = useState<SlideImages>(new Map())
+  const [images, setImages] = useState<SlideImages>(() => new Map([
+    ['local:sample-landscape.png', { data: sampleLandscape, width: 960, height: 540 }],
+  ]))
   const [loadingImages, setLoadingImages] = useState(false)
   const [imageMessage, setImageMessage] = useState('')
 
@@ -364,7 +367,7 @@ function App() {
               setSelection({ slide: i })
             }}
             onDoubleClick={() => editSlide(i)}>
-            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale} images={images}/>
+            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale} images={images} interactive={false}/>
             <span>{i + 1}{fits[i]?.overflows && <strong className="overflow-badge" aria-hidden="true">!</strong>}</span>
           </button>)}
         </nav>

@@ -210,6 +210,13 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
 }
 .slide code { font-family: "Andale Mono", Consolas, "Liberation Mono", monospace }
 .slide .markdown-image { display: block; height: auto }
+.slide a, .slide .markdown-link { color: inherit; text-decoration: underline; text-underline-offset: .12em }
+.slide a:focus-visible { outline: .15em solid currentColor; outline-offset: .1em }
+.slide table { width: 100%; table-layout: fixed; border-collapse: collapse; font: inherit; font-size: .84em; line-height: 1.3; text-align: left }
+.slide :is(th, td) { border: .08cqw solid var(--slide-text); padding: .35em .5em; vertical-align: top; overflow-wrap: anywhere }
+.slide th { background: var(--slide-text); color: var(--slide-bg); font-weight: 700 }
+.slide th:not(:first-child) { border-left-color: var(--slide-bg) }
+.slide th:not(:last-child) { border-right-color: var(--slide-bg) }
 .image-actions { min-height: 0; flex-wrap: wrap; padding-block: 6px }
 .image-actions > :first-child { margin-right: 0 }
 .image-actions button, .image-dialog > button { border: 1px solid var(--line); background: var(--bg) }
@@ -249,9 +256,9 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
 
 nav { gap: 16px; overflow-x: auto; padding: 16px 5%; flex-shrink: 0 }
 nav button { flex: 0 0 min(21%, 145px); padding: 0; display: block; overflow: visible; box-shadow: none }
-nav button span { display: block; font-size: 12px; padding-top: 8px; color: var(--soft) }
+nav button > span { display: block; font-size: 12px; padding-top: 8px; color: var(--soft) }
 nav .slide { border-radius: 4px; box-shadow: 0 2px 8px #15154014 }
-nav [aria-pressed=true] span { font-weight: bold; color: var(--ink) }
+nav [aria-pressed=true] > span { font-weight: bold; color: var(--ink) }
 nav button:first-child { margin-left: auto }
 nav button:last-child { margin-right: auto }
 nav .slide pre, nav .slide { overflow: hidden; pointer-events: none }

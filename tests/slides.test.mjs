@@ -2,6 +2,54 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { slideAtCaret, selectionCaret, parseSlides, imageInsertionOffset } from '../src/slides.ts'
+import { slideImageSources } from '../src/images.ts'
+
+test('unsupported GFM task and footnote syntax retains its previous content', () => {
+  const [tasks, notes] = parseSlides('- [x] **Shipped**\n- [ ] Pending\n- [X] Uppercase\n\n---\nText[^n]\n\n[^n]: First paragraph.\n\n    Second paragraph.')
+  const items = tasks.blocks[0].children
+  assert.equal(items[0].children[0].children[0].value, '[x] ')
+  assert.equal(items[0].children[0].children[1].type, 'strong')
+  assert.equal(items[1].children[0].children[0].value, '[ ] Pending')
+  assert.equal(items[2].children[0].children[0].value, '[X] Uppercase')
+  assert.deepEqual(notes.blocks.map(block => block.type), ['paragraph', 'paragraph', 'code'])
+  assert.equal(notes.blocks[0].children[0].value, 'Text[^n]')
+  assert.equal(notes.blocks[1].children[0].value, '[^n]: First paragraph.')
+  assert.equal(notes.blocks[2].value, 'Second paragraph.')
+})
+
+test('cell images become alt text without consuming the slide image budget', () => {
+  const [slide] = parseSlides('![Visible](visible.png)\n\n| Images |\n| --- |\n| **![Caption](cell.png)** and ![][ref] |\n\n[ref]: reference.png')
+  assert.deepEqual(slideImageSources(slide), ['visible.png'])
+  const children = slide.blocks[1].children[1].children[0].children
+  assert.equal(children[0].children[0].value, 'Caption')
+  assert.equal(children[2].value, 'Image unavailable')
+})
+
+test('table delimiters stay within slides and uneven cells preserve content', () => {
+  const source = '| Left | Right |\n| :--- | ---: |\n| **one** | `two` |\n| short |\n| a | b | extra |\n\n---\nAfter'
+  const slides = parseSlides(source)
+  assert.equal(slides.length, 2)
+  const table = slides[0].blocks[0]
+  assert.equal(table.type, 'table')
+  assert.deepEqual(table.align, ['left', 'right'])
+  assert.deepEqual(table.children.map(row => row.children.length), [3, 3, 3, 3])
+  assert.equal(table.children[1].children[0].children[0].type, 'strong')
+  assert.equal(table.children[1].children[1].children[0].type, 'inlineCode')
+  assert.equal(table.children[3].children[2].children[0].value, 'extra')
+  assert.equal(slideAtCaret(slides, source.indexOf('After')), 1)
+})
+
+test('inline and reference links preserve formatting inside tables and across slides', () => {
+  const slides = parseSlides('[**Site**][doc]\n\n---\n| Link |\n| --- |\n| [*Read*][DOC] |\n\n[doc]: https://example.com "Guide"')
+  const first = slides[0].blocks[0].children[0]
+  const cell = slides[1].blocks[0].children[1].children[0].children[0]
+  assert.equal(first.type, 'link')
+  assert.equal(first.children[0].type, 'strong')
+  assert.equal(cell.type, 'link')
+  assert.equal(cell.url, 'https://example.com')
+  assert.equal(cell.title, 'Guide')
+  assert.equal(cell.children[0].type, 'emphasis')
+})
 
 // Dragging the same range in opposite directions should preview opposite slides.
 test('preview follows the active end of a selection across slides', () => {
@@ -95,7 +143,7 @@ test('recognize breaks across large decks with different line endings', () => {
 test('the starter deck preserves JavaScript formatting', () => {
   const sample = readFileSync(new URL('../src/sample.md', import.meta.url), 'utf8')
   const slides = parseSlides(sample)
-  assert.equal(slides.length, 4)
+  assert.equal(slides.length, 9)
   const code = slides[3].blocks.at(-1)
   assert.equal(code.type, 'code')
   assert.equal(code.lang, 'javascript')

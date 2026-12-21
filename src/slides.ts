@@ -1,8 +1,21 @@
 import type { Definition, Nodes, PhrasingContent, RootContent } from 'mdast'
 import remarkParse from 'remark-parse'
-import { unified } from 'unified'
+import { gfmTableFromMarkdown } from 'mdast-util-gfm-table'
+import { gfmAutolinkLiteralFromMarkdown } from 'mdast-util-gfm-autolink-literal'
+import { gfmTable } from 'micromark-extension-gfm-table'
+import { gfmAutolinkLiteral } from 'micromark-extension-gfm-autolink-literal'
+import { unified, type Plugin } from 'unified'
 
-const parser = unified().use(remarkParse)
+// Enable only the syntax our preview and exporter support. Full GFM also
+// consumes task markers and footnotes that should retain their literal syntax.
+const supportedSyntax: Plugin = function () {
+  const data = this.data()
+  const syntax = data.micromarkExtensions ??= []
+  const tree = data.fromMarkdownExtensions ??= []
+  syntax.push(gfmTable(), gfmAutolinkLiteral())
+  tree.push(gfmTableFromMarkdown(), gfmAutolinkLiteralFromMarkdown())
+}
+const parser = unified().use(remarkParse).use(supportedSyntax)
 
 export interface SlideData {
   /** Editor offset immediately after the preceding separator, or zero at the start. */
@@ -43,6 +56,26 @@ function imageRows(root: ReturnType<typeof parser.parse>) {
     if ('children' in node) node.children.forEach(collect)
   }
   collect(root)
+
+  // Resolve references across the whole document, including links inside cells.
+  function references(node: Nodes, inTable = false): Nodes {
+    // Cells are editable text in both outputs. Exclude their images from loading
+    // controls and the height budget for actual image rows elsewhere on the slide.
+    if (inTable && (node.type === 'image' || node.type === 'imageReference')) {
+      return { type: 'text', value: node.alt || 'Image unavailable', position: node.position }
+    }
+    if (node.type === 'linkReference') {
+      const definition = definitions.get(node.identifier)
+      if (definition) return {
+        type: 'link', url: definition.url, title: definition.title,
+        children: node.children.map(child => references(child, inTable)) as PhrasingContent[], position: node.position,
+      }
+    }
+    if ('children' in node) return {
+      ...node, children: node.children.map(child => references(child, inTable || node.type === 'table')),
+    } as Nodes
+    return node
+  }
 
   function split(children: PhrasingContent[]) {
     const rows: PhrasingContent[][] = []
@@ -86,6 +119,13 @@ function imageRows(root: ReturnType<typeof parser.parse>) {
       if (node.type === 'list') {
         return [{ ...node, children: blocks(node.children) as typeof node.children }]
       }
+      if (node.type === 'table') {
+        // Keep uneven rows rectangular without losing extra authored cells.
+        const columns = Math.max(...node.children.map(row => row.children.length))
+        return [{ ...node, children: node.children.map(row => ({
+          ...row, children: Array.from({ length: columns }, (_, i) => row.children[i] ?? { type: 'tableCell', children: [] }),
+        })) }]
+      }
       if (node.type !== 'paragraph' && node.type !== 'heading') return [node]
       if (!node.children.length) return [node]
       return split(node.children).map(children => children[0].type === 'image'
@@ -93,7 +133,7 @@ function imageRows(root: ReturnType<typeof parser.parse>) {
         : { ...node, children })
     })
   }
-  return blocks
+  return (nodes: RootContent[]) => blocks(nodes.map(node => references(node) as RootContent))
 }
 
 // Inspect only top-level blocks. Nested lists, quotes and code own their contents.

@@ -6,6 +6,9 @@ MarkDeck is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
 Markdown, local images, and PowerPoint generation stay in your browser.
 Refreshing resets the sample deck.
+The nine-slide sample demonstrates tables, links, a bundled desert image,
+section layouts, nested lists, formatting, code, line breaks, and a horizontal rule.
+Its image is available immediately without loading anything from an external host.
 
 Click the preview canvas or a thumbnail and press ← or → to change slides.
 Click **Preview** for fullscreen playback. Press Escape to return to the editor.
@@ -50,6 +53,31 @@ exporting content that extends below the slide. Font substitution in
 PowerPoint can change wrapping.
 See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Amvp) for progress.
 
+## Tables and hyperlinks
+
+Use pipe tables with a header and a delimiter row. Colons set column alignment:
+
+```markdown
+| Resource | Status | Count |
+| :--- | :---: | ---: |
+| [MarkDeck](https://github.com/saifilmaknojia/markdeck) | **Ready** | 3 |
+| Documentation | *Draft* | 1 |
+```
+
+Tables use equal-width columns and wrap long cells. Bold, italic, inline code,
+and links work inside cells. Rows with missing cells are padded; extra cells
+add columns so their content is preserved. Images inside cells display their
+alt text. Tables remain editable PowerPoint tables, with the preview's measured
+column widths and row heights. Crowded tables use the usual slide shrinking
+and overflow warnings; MarkDeck never splits a table across new slides.
+
+Links such as `[Read more](https://example.com)` and `[Email](mailto:hello@example.com)`
+are underlined and clickable in the preview, fullscreen playback, and PowerPoint.
+Reference links (`[Read more][docs]` with `[docs]: https://example.com` elsewhere in
+the document) and web autolinks also work. Clicking a preview link opens a new
+tab. Only absolute HTTP, HTTPS, and mailto destinations are clickable; other
+destinations keep their visible text. Relative paths and slide links are not supported.
+
 ## Run locally
 
 With Node.js 26 and npm, run `npm ci` once, then `npm run dev` and open
@@ -64,7 +92,9 @@ with `npx playwright install chromium` first).
    `?raw` suffix, which reads the file as text. Typing or opening a local
    file updates the same React state. Refreshing discards those edits.
 2. [slides.ts](src/slides.ts) uses Remark to turn the text into a tree of
-   headings, paragraphs, lists and other Markdown blocks. It groups those
+   headings, paragraphs, lists and other Markdown blocks, with the GFM table
+   and autolink extensions. Task markers and footnotes keep their original literal
+   syntax. It groups those
    blocks into slides and records where each slide begins in the editor.
 3. [Divider.tsx](src/Divider.tsx) handles dragging and keyboard resizing.
 4. [layout.ts](src/layout.ts) chooses the layout and sizes in slide units.
@@ -78,7 +108,8 @@ with `npx playwright install chromium` first).
    [themes.ts](src/themes.ts). Both preview and export use the same colors.
 8. [powerpoint.ts](src/powerpoint.ts) measures a copy of each slide at a
    fixed width so resizing the editor does not change the download. PptxGenJS
-   writes editable text boxes and embeds the measured images. JSZip removes duplicate paragraph settings
+   writes editable text boxes and tables, preserves safe hyperlinks, and embeds the measured images.
+   [links.ts](src/links.ts) shares destination validation between preview and export. JSZip removes duplicate paragraph settings
    that PptxGenJS 4.0.1 writes on mixed-format lines.
 
 Try adding a line of `---` inside the last slide's code fence, then move it

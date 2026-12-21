@@ -5,12 +5,13 @@ import { Fragment, memo, type ReactNode } from 'react'
 import type { SlideData } from './slides'
 import { layoutFor, page, rowGap } from './layout'
 import { imageKey, slideImageSources, type SlideImages } from './images'
+import { safeLink } from './links'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
 function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: number,
-  parent: Nodes['type'] = 'root', leadingHeading = false): ReactNode {
-  const content = 'children' in node
-    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type)}</Fragment>)
+  parent: Nodes['type'] = 'root', leadingHeading = false, interactive = true): ReactNode {
+  const content = 'children' in node && node.type !== 'table'
+    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type, false, interactive)}</Fragment>)
     : null
 
   switch (node.type) {
@@ -21,6 +22,19 @@ function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: 
     case 'paragraph': return <p>{content}</p>
     case 'strong': return <strong>{content}</strong>
     case 'emphasis': return <em>{content}</em>
+    case 'link': {
+      const href = safeLink(node.url)
+      if (!href) return content
+      return interactive ? <a href={href} title={node.title ?? undefined} target="_blank" rel="noopener noreferrer"
+        onClick={event => event.stopPropagation()}>{content}</a> : <span className="markdown-link">{content}</span>
+    }
+    case 'table': return <table><thead><tr>{node.children[0].children.map((cell, i) =>
+      <th key={i} scope="col" style={{ textAlign: node.align?.[i] ?? 'left' }}>
+        {cell.children.map((child, j) => <Fragment key={j}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive)}</Fragment>)}
+      </th>)}</tr></thead><tbody>{node.children.slice(1).map((row, i) =>
+      <tr key={i}>{row.children.map((cell, j) => <td key={j} style={{ textAlign: node.align?.[j] ?? 'left' }}>
+        {cell.children.map((child, k) => <Fragment key={k}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive)}</Fragment>)}
+      </td>)}</tr>)}</tbody></table>
     case 'list': return node.ordered
       ? <ol start={node.start ?? 1}>{content}</ol>
       : <ul>{content}</ul>
@@ -57,9 +71,10 @@ interface SlideProps {
   theme?: Theme
   scale?: number
   images?: SlideImages
+  interactive?: boolean
 }
 
-export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset], scale = 1, images }: SlideProps) {
+export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset], scale = 1, images, interactive = true }: SlideProps) {
   const layout = layoutFor(slide, index, Boolean(cover))
   const imageCount = slideImageSources(slide).length
   const onlyImages = slide.blocks.every(block => block.type === 'paragraph' && block.children[0]?.type === 'image')
@@ -84,7 +99,7 @@ export const Slide = memo(function Slide({ slide, index, cover, theme = presets[
 
   return <div className={'slide ' + (layout.illustrated ? 'cover' : layout.kind)} style={style}>
     {slide.blocks.map((block, i) => <Fragment key={i}>
-      {renderBlock(block, images, imageHeight, 'root', slide.leadingHeading?.blockIndices.includes(i))}
+      {renderBlock(block, images, imageHeight, 'root', slide.leadingHeading?.blockIndices.includes(i), interactive)}
     </Fragment>)}
   </div>
 })
