@@ -201,13 +201,17 @@ function App() {
     setDownloadUrl('')
     const loaded = new Map(images)
     let failed = 0
-    for (const [key, value] of entries) {
-      try {
-        loaded.set(key, await decode(value))
-      } catch {
-        failed++
+    const queue = entries.values()
+    async function loadNextImages() {
+      for (const [key, value] of queue) {
+        try {
+          loaded.set(key, await decode(value))
+        } catch {
+          failed++
+        }
       }
     }
+    await Promise.all(Array.from({ length: Math.min(entries.length, 4) }, loadNextImages))
     setImages(loaded)
     const failures = failed ? `Couldn’t load ${failed} ${failed === 1 ? 'image' : 'images'}.` : ''
     const matches = unmatched ? 'Local image filenames must match a single Markdown path.' : ''

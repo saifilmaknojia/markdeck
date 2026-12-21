@@ -15,11 +15,13 @@ test('local and opted-in remote images share preview geometry and embed in Power
   })
   const bytes = Buffer.from(png, 'base64')
   const requests: string[] = []
+  const slowResponse = Promise.withResolvers<void>()
   await page.route('https://images.example/**', async route => {
     const request = route.request()
     requests.push(request.url())
     expect(request.headers().referer).toBeUndefined()
     expect(request.headers().cookie).toBeUndefined()
+    if (request.url().endsWith('missing.png')) await slowResponse.promise
     if (request.url().endsWith('redirect')) {
       await route.fulfill({ status: 302, headers: { location: 'https://images.example/blocked.png', 'access-control-allow-origin': '*' } })
     } else {
@@ -37,10 +39,6 @@ test('local and opted-in remote images share preview geometry and embed in Power
     '',
     '---',
     '',
-    '![Remote photo](https://images.example/photo.png)',
-    '',
-    '---',
-    '',
     '![Missing photo](https://images.example/missing.png)',
     '',
     '![Redirected photo](https://images.example/redirect)',
@@ -49,26 +47,36 @@ test('local and opted-in remote images share preview geometry and embed in Power
     '',
     '![Missing local](missing.png)',
     '',
+    '---',
+    '',
+    '![Remote photo](https://images.example/photo.png)',
+    '',
     '[local]: assets/local%20photo.png',
   ].join('\n')
 
   const editor = page.getByRole('textbox', { name: 'Markdown' })
   await editor.fill(deck)
   const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
-  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Slide 3', exact: true }).click()
   await expect(preview).toHaveText('Remote photo')
   expect(requests).toEqual([])
   await page.locator('input[type=file][multiple]').setInputFiles({
     name: 'local photo.png', mimeType: 'image/png', buffer: bytes,
   })
-  await page.getByRole('button', { name: 'Load remote images' }).click()
+  const photoRequest = page.waitForRequest('https://images.example/photo.png', { timeout: 5000 })
+  try {
+    await page.getByRole('button', { name: 'Load remote images' }).click()
+    await photoRequest
+  } finally {
+    slowResponse.resolve()
+  }
   await expect(preview.getByRole('img', { name: 'Remote photo' })).toBeVisible()
   expect(requests.sort()).toEqual([
     'https://images.example/missing.png',
     'https://images.example/photo.png',
     'https://images.example/redirect',
   ])
-  await page.getByRole('button', { name: 'Slide 3', exact: true }).click()
+  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
   await expect(preview).toHaveText('Missing photoRedirected photoBlocked sourceMissing local')
 
   await page.getByRole('button', { name: 'Slide 1', exact: true }).click()
@@ -110,10 +118,10 @@ test('local and opted-in remote images share preview geometry and embed in Power
   expect(first).toContain('Before')
   expect(first).toContain('after')
   expect(first).toContain('descr="Local photo"')
-  expect(second).toContain('descr="Remote photo"')
-  expect(third).toContain('Missing photo')
-  expect(third).toContain('Blocked source')
-  expect(third).not.toContain('<p:pic>')
+  expect(third).toContain('descr="Remote photo"')
+  expect(second).toContain('Missing photo')
+  expect(second).toContain('Blocked source')
+  expect(second).not.toContain('<p:pic>')
   const picture = first.match(/<p:pic>.*?<\/p:pic>/s)![0]
   const offset = picture.match(/<a:off x="(\d+)" y="(\d+)"\s*\/>/)!
   const size = picture.match(/<a:ext cx="(\d+)" cy="(\d+)"\s*\/>/)!

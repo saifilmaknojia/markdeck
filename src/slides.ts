@@ -54,7 +54,7 @@ function imageRows(root: ReturnType<typeof parser.parse>) {
         if (index < rows.length - 1 && part === row.length - 1) value = value.trimEnd()
         return { ...node, value }
       }).filter(node => node.type !== 'text' || node.value)
-      return trimmed.length ? [trimmed] : []
+      return trimmed.some(node => node.type !== 'break') ? [trimmed] : []
     })
   }
 
