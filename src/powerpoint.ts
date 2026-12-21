@@ -175,7 +175,12 @@ export async function pptxFile(deck: PptxGenJS) {
   const zip = await JSZip.loadAsync(await deck.write({ outputType: 'arraybuffer' }) as ArrayBuffer)
   for (const slide of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
     const xml = await slide.async('string')
-    zip.file(slide.name, xml.replace(/(<\/a:r>(?:<a:br\/>)?)<a:pPr\b[^>]*>.*?<\/a:pPr>/g, '$1'))
+    // PptxGenJS counts tables separately from shapes, causing duplicate drawing
+    // IDs. Our slides have no references between drawings, so number them once.
+    let drawingId = 0
+    const uniqueDrawings = xml.replace(/<p:cNvPr\b[^>]*>/g, tag =>
+      tag.replace(/\bid="\d+"/, () => `id="${++drawingId}"`))
+    zip.file(slide.name, uniqueDrawings.replace(/(<\/a:r>(?:<a:br\/>)?)<a:pPr\b[^>]*>.*?<\/a:pPr>/g, '$1'))
   }
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })
 }

@@ -42,6 +42,25 @@ test('tables export as editable native cells with measured dimensions and hyperl
   assert.match(relationships, /Target="https:\/\/example.com\/\?x=1&amp;y=2"/)
 })
 
+test('tables, text and accent shapes have unique drawing IDs on each slide', async () => {
+  const source = '| First |\n| --- |\n| One |\n\nText between tables\n\n| Second |\n| --- |\n| Two |'
+  const slides = parseSlides(source + '\n\n---\n\n' + source)
+  const pages = slides.map(slide => ({ kind: 'content', boxes: textBlocks(slide).map((block, i) => ({
+    x: 1, y: i + 1, w: 10, h: 1, fontSize: 18, lineSpacing: 24, fontFace: 'Arial',
+    heading: false, code: false,
+    table: block.table ? { rowHeights: [.5, .5], columnWidths: [10], margin: [0, 0, 0, 0], border: .75 } : undefined,
+  })) }))
+  const zip = await JSZip.loadAsync(await (await pptxFile(presentation(slides, pages, ''))).arrayBuffer())
+  for (const slide of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
+    const xml = await slide.async('string')
+    const ids = Array.from(xml.matchAll(/<p:cNvPr\b[^>]*\bid="(\d+)"/g), match => match[1])
+    assert.equal(xml.match(/<a:tbl>/g)?.length, 2)
+    assert.match(xml, /Text between tables/)
+    assert.equal(ids.length, 5) // group, accent, two tables, and text
+    assert.equal(new Set(ids).size, ids.length)
+  }
+})
+
 // Substitute fixed measurements for the browser and inspect the actual downloaded format.
 async function exportSlides(source, theme) {
   const slides = parseSlides(source)
