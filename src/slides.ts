@@ -1,4 +1,4 @@
-import type { RootContent } from 'mdast'
+import type { Definition, Nodes, PhrasingContent, RootContent } from 'mdast'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
@@ -8,6 +8,92 @@ export interface SlideData {
   /** Editor offset immediately after the preceding separator, or zero at the start. */
   start: number
   blocks: RootContent[]
+  leadingHeading?: { depth: number, blockIndices: number[], standalone: boolean }
+}
+
+function trimImageBoundary(row: PhrasingContent[], leading: boolean): PhrasingContent[] {
+  const trimmed = [...row]
+  while (trimmed.length) {
+    const index = leading ? 0 : trimmed.length - 1
+    const node = trimmed[index]
+    if (node.type === 'text') {
+      const value = leading ? node.value.trimStart() : node.value.trimEnd()
+      if (value) {
+        trimmed[index] = { ...node, value }
+        break
+      }
+    } else if (node.type === 'strong' || node.type === 'emphasis' || node.type === 'link' || node.type === 'linkReference') {
+      const children = trimImageBoundary(node.children, leading)
+      if (children.length) {
+        trimmed[index] = { ...node, children }
+        break
+      }
+    } else if (node.type !== 'break') break
+    trimmed.splice(index, 1)
+  }
+  return trimmed
+}
+
+function imageRows(root: ReturnType<typeof parser.parse>) {
+  const definitions = new Map<string, Definition>()
+  function collect(node: Nodes) {
+    if (node.type === 'definition' && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node)
+    }
+    if ('children' in node) node.children.forEach(collect)
+  }
+  collect(root)
+
+  function split(children: PhrasingContent[]) {
+    const rows: PhrasingContent[][] = []
+    let text: PhrasingContent[] = []
+    function flush() {
+      if (text.length) rows.push(text)
+      text = []
+    }
+    for (let child of children) {
+      if (child.type === 'imageReference') {
+        const definition = definitions.get(child.identifier)
+        if (definition) child = { type: 'image', url: definition.url, alt: child.alt }
+      }
+      const parts = child.type === 'strong' || child.type === 'emphasis' || child.type === 'link' || child.type === 'linkReference'
+        ? split(child.children).map(row => row[0].type === 'image' ? row[0] : { ...child, children: row })
+        : [child]
+      for (const part of parts) {
+        if (part.type === 'image') {
+          flush()
+          rows.push([part])
+        } else {
+          text.push(part)
+        }
+      }
+    }
+    flush()
+    if (rows.length < 2) return rows
+    return rows.flatMap((row, index) => {
+      const leading = index > 0 ? trimImageBoundary(row, true) : row
+      const trimmed = index < rows.length - 1 ? trimImageBoundary(leading, false) : leading
+      return trimmed.length ? [trimmed] : []
+    })
+  }
+
+  function blocks(nodes: RootContent[]): RootContent[] {
+    return nodes.flatMap((node): RootContent[] => {
+      if (node.type === 'definition') return []
+      if (node.type === 'blockquote' || node.type === 'listItem') {
+        return [{ ...node, children: blocks(node.children) as typeof node.children }]
+      }
+      if (node.type === 'list') {
+        return [{ ...node, children: blocks(node.children) as typeof node.children }]
+      }
+      if (node.type !== 'paragraph' && node.type !== 'heading') return [node]
+      if (!node.children.length) return [node]
+      return split(node.children).map(children => children[0].type === 'image'
+        ? { type: 'paragraph', children, position: node.position }
+        : { ...node, children })
+    })
+  }
+  return blocks
 }
 
 // Inspect only top-level blocks. Nested lists, quotes and code own their contents.
@@ -17,8 +103,25 @@ export function parseSlides(source: string): SlideData[] {
   const slides: SlideData[] = []
   let blocks: RootContent[] = []
   let start = 0
+  const root = parser.parse(source)
+  const normalize = imageRows(root)
+  function appendSlide() {
+    const first = blocks[0]
+    const content = normalize(blocks)
+    if (!content.length) return
+    const slide: SlideData = { start, blocks: content }
+    if (first.type === 'heading') {
+      slide.leadingHeading = {
+        depth: first.depth,
+        blockIndices: content.flatMap((block, index) =>
+          block.type === 'heading' && block.position === first.position ? [index] : []),
+        standalone: blocks.length === 1,
+      }
+    }
+    slides.push(slide)
+  }
 
-  for (const block of parser.parse(source).children) {
+  for (const block of root.children) {
     if (block.type === 'definition') continue
     if (bom && block.position) {
       block.position.start.offset! += bom
@@ -34,8 +137,13 @@ export function parseSlides(source: string): SlideData[] {
       if (/^ {0,3}---[ \t]*$/.test(line)) {
         // Markdown treats "text" immediately above --- as a Setext heading.
         // MarkDeck keeps the text as a paragraph and uses the underline as a break.
-        if (block.type === 'heading') blocks.push({ type: 'paragraph', children: block.children, position: block.position })
-        if (blocks.length) slides.push({ start, blocks })
+        if (block.type === 'heading') {
+          const position = block.position!
+          blocks.push({ type: 'paragraph', children: block.children, position: {
+            ...position, end: { line: position.end.line, column: 1, offset: lineStart },
+          } })
+        }
+        appendSlide()
         blocks = []
         start = lineStart + line.indexOf('---') + 3
         continue
@@ -43,7 +151,7 @@ export function parseSlides(source: string): SlideData[] {
     }
     blocks.push(block)
   }
-  if (blocks.length) slides.push({ start, blocks })
+  appendSlide()
   return slides
 }
 
@@ -62,4 +170,23 @@ export function selectionCaret(field: Pick<HTMLTextAreaElement,
 // The separator offset is useful for navigation. Editing starts at the first visible block.
 export function contentStart(slide: SlideData) {
   return slide.blocks[0].position?.start.offset ?? slide.start
+}
+
+export function imageInsertionOffset(source: string, slide: SlideData | undefined, caret: number) {
+  const blocks = slide?.blocks ?? []
+  const block = blocks.find(({ position }) =>
+    position && caret >= position.start.offset! && caret <= position.end.offset!) ?? blocks.at(-1)
+  const end = block?.position?.end.offset ?? source.length
+  if (block?.type !== 'code' || !block.position) return end
+
+  const start = block.position.start.offset!
+  const lines = source.slice(start, end).split(/\r\n?|\n/)
+  const opening = lines[0].match(/^(`{3,}|~{3,})/)?.[1]
+  if (!opening) return end
+  const closing = lines.at(-1)?.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)?.[1]
+  if (lines.length > 1 && closing?.startsWith(opening)) return end
+
+  // Preserve the opening line's indentation when inserting before an unfinished fence.
+  return Math.max(source.startsWith('\uFEFF') ? 1 : 0,
+    source.lastIndexOf('\n', start - 1) + 1, source.lastIndexOf('\r', start - 1) + 1)
 }

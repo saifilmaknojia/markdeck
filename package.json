@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "image-size": "^2.4.0",
     "jszip": "^3.10.2",
     "pptxgenjs": "^4.0.1",
     "react": "^19.3.1",

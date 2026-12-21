@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { slideAtCaret, selectionCaret, parseSlides } from '../src/slides.ts'
+import { slideAtCaret, selectionCaret, parseSlides, imageInsertionOffset } from '../src/slides.ts'
 
 // Dragging the same range in opposite directions should preview opposite slides.
 test('preview follows the active end of a selection across slides', () => {
@@ -101,4 +101,43 @@ test('the starter deck preserves JavaScript formatting', () => {
   assert.equal(code.lang, 'javascript')
   assert.match(code.value, /\n\nfunction printRoute/)
   assert.match(code.value, /\n    console\.log/)
+})
+
+test('adjacent images get separate rows without a blank paragraph', () => {
+  const [slide] = parseSlides('Before\n![One][one]  \n![Two](two.png)\n![Three](three.png)\nAfter\n\n[one]: one.png')
+  assert.deepEqual(slide.blocks.map(block => block.children.map(node =>
+    node.type === 'image' ? node.url : node.value)), [['Before'], ['one.png'], ['two.png'], ['three.png'], ['After']])
+})
+
+test('an empty heading remains a heading in the slide model', () => {
+  const [slide] = parseSlides('#\n\nText')
+  assert.equal(slide.blocks[0].type, 'heading')
+  assert.equal(slide.blocks[0].depth, 1)
+})
+
+test('image row boundaries drop hard breaks while caption text retains its breaks', () => {
+  const [slide] = parseSlides('Before  \n![Photo](photo.png)  \nCaption line one  \nCaption line two')
+  assert.deepEqual(slide.blocks.map(block => block.children.map(node => node.type)), [
+    ['text'], ['image'], ['text', 'break', 'text'],
+  ])
+  const [formatted] = parseSlides('![Photo](photo.png) **\\\nCaption line one  \nCaption line two**')
+  const caption = formatted.blocks[1].children[0]
+  assert.equal(caption.type, 'strong')
+  assert.deepEqual(caption.children.map(node => node.type), ['text', 'break', 'text'])
+})
+
+test('image insertion stays outside fenced code and preserves its indentation', () => {
+  for (const code of [
+    '```js\nconst x = 1',
+    '~~~\nexample\n```',
+    '````\nexample\n```',
+    '  ```\n  example',
+    '~~~',
+  ]) {
+    const source = 'Intro\n\n' + code
+    assert.equal(imageInsertionOffset(source, parseSlides(source)[0], source.length), 7)
+  }
+  for (const code of ['```js\nconst x = 1\n```', '~~~\nexample\n  ~~~~  ', '    indented code']) {
+    assert.equal(imageInsertionOffset(code, parseSlides(code)[0], code.length), code.length)
+  }
 })
