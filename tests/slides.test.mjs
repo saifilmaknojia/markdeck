@@ -4,6 +4,19 @@ import test from 'node:test'
 import { slideAtCaret, selectionCaret, parseSlides, imageInsertionOffset } from '../src/slides.ts'
 import { slideImageSources } from '../src/images.ts'
 
+test('unsupported GFM task and footnote syntax retains its previous content', () => {
+  const [tasks, notes] = parseSlides('- [x] **Shipped**\n- [ ] Pending\n- [X] Uppercase\n\n---\nText[^n]\n\n[^n]: First paragraph.\n\n    Second paragraph.')
+  const items = tasks.blocks[0].children
+  assert.equal(items[0].children[0].children[0].value, '[x] ')
+  assert.equal(items[0].children[0].children[1].type, 'strong')
+  assert.equal(items[1].children[0].children[0].value, '[ ] Pending')
+  assert.equal(items[2].children[0].children[0].value, '[X] Uppercase')
+  assert.deepEqual(notes.blocks.map(block => block.type), ['paragraph', 'paragraph', 'code'])
+  assert.equal(notes.blocks[0].children[0].value, 'Text[^n]')
+  assert.equal(notes.blocks[1].children[0].value, '[^n]: First paragraph.')
+  assert.equal(notes.blocks[2].value, 'Second paragraph.')
+})
+
 test('cell images become alt text without consuming the slide image budget', () => {
   const [slide] = parseSlides('![Visible](visible.png)\n\n| Images |\n| --- |\n| **![Caption](cell.png)** and ![][ref] |\n\n[ref]: reference.png')
   assert.deepEqual(slideImageSources(slide), ['visible.png'])

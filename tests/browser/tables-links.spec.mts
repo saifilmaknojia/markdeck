@@ -2,6 +2,27 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 
+test('task markers and multi-paragraph footnotes retain content and export successfully', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill(
+    '- [x] **Shipped**\n- [ ] Pending\n- [X] Uppercase\n\n---\nText[^n]\n\n[^n]: First paragraph.\n\n    Second paragraph.')
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  await page.getByRole('button', { name: 'Slide 1', exact: true }).click()
+  await expect(preview.getByRole('listitem')).toHaveText(['[x] Shipped', '[ ] Pending', '[X] Uppercase'])
+  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
+  await expect(preview.locator('p')).toHaveText(['Text[^n]', '[^n]: First paragraph.'])
+  await expect(preview.locator('pre')).toHaveText('Second paragraph.')
+  await expect(page.locator('.overflow-warning')).toHaveText('')
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const zip = await JSZip.loadAsync(await readFile((await (await downloadEvent).path())!))
+  const tasks = await zip.file('ppt/slides/slide1.xml')!.async('string')
+  const notes = await zip.file('ppt/slides/slide2.xml')!.async('string')
+  for (const marker of ['[x] ', '[ ] Pending', '[X] Uppercase']) expect(tasks).toContain(marker)
+  for (const text of ['Text[^n]', '[^n]: First paragraph.', 'Second paragraph.']) expect(notes).toContain(text)
+  expect(tasks).toContain('b="1"')
+})
+
 test('tables share measured geometry with editable PowerPoint cells and safe links', async ({ page }) => {
   await page.goto('/')
   const editor = page.getByRole('textbox', { name: 'Markdown' })
@@ -119,6 +140,7 @@ test('links in headings, lists and references retain safe destinations and forma
     '- [*HTTP*](http://example.com/path)',
     '- [Reference][ref]',
     '- <https://example.com/auto>',
+    '- https://example.com/bare',
     '- [File](file:///secret)',
     '- [Relative](/path)',
     '- [Data](data:text/html,hello)',
@@ -126,7 +148,7 @@ test('links in headings, lists and references retain safe destinations and forma
     '[ref]: mailto:test@example.com',
   ].join('\n'))
   const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
-  await expect(preview.getByRole('link')).toHaveCount(4)
+  await expect(preview.getByRole('link')).toHaveCount(5)
   await expect(preview.locator('h1 a strong')).toHaveText('Heading')
   await expect(preview.locator('li a em')).toHaveText('HTTP')
   await expect(preview.locator('script')).toHaveCount(0)

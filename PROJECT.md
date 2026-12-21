@@ -48,6 +48,8 @@ Inline, reference and web autolinks preserve formatted labels and safe clickable
 destinations in preview and PowerPoint. HTTP, HTTPS and mailto URLs are allowed;
 other destinations render as plain text. Preview links open a new tab with no
 opener or referrer. Thumbnails show link styling without nested interactive links.
+Only the GFM table and autolink extensions are enabled. Task markers and footnote
+syntax retain their previous literal Markdown behavior.
 
 ## Overflow and limitations
 

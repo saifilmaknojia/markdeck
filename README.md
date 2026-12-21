@@ -89,8 +89,9 @@ with `npx playwright install chromium` first).
    `?raw` suffix, which reads the file as text. Typing or opening a local
    file updates the same React state. Refreshing discards those edits.
 2. [slides.ts](src/slides.ts) uses Remark to turn the text into a tree of
-   headings, paragraphs, lists and other Markdown blocks, with Remark GFM for tables
-   and autolinks. It groups those
+   headings, paragraphs, lists and other Markdown blocks, with the GFM table
+   and autolink extensions. Task markers and footnotes keep their original literal
+   syntax. It groups those
    blocks into slides and records where each slide begins in the editor.
 3. [Divider.tsx](src/Divider.tsx) handles dragging and keyboard resizing.
 4. [layout.ts](src/layout.ts) chooses the layout and sizes in slide units.

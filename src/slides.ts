@@ -1,9 +1,21 @@
 import type { Definition, Nodes, PhrasingContent, RootContent } from 'mdast'
 import remarkParse from 'remark-parse'
-import remarkGfm from 'remark-gfm'
-import { unified } from 'unified'
+import { gfmTableFromMarkdown } from 'mdast-util-gfm-table'
+import { gfmAutolinkLiteralFromMarkdown } from 'mdast-util-gfm-autolink-literal'
+import { gfmTable } from 'micromark-extension-gfm-table'
+import { gfmAutolinkLiteral } from 'micromark-extension-gfm-autolink-literal'
+import { unified, type Plugin } from 'unified'
 
-const parser = unified().use(remarkParse).use(remarkGfm)
+// Enable only the syntax our preview and exporter support. Full GFM also
+// consumes task markers and footnotes that should retain their literal syntax.
+const supportedSyntax: Plugin = function () {
+  const data = this.data()
+  const syntax = data.micromarkExtensions ??= []
+  const tree = data.fromMarkdownExtensions ??= []
+  syntax.push(gfmTable(), gfmAutolinkLiteral())
+  tree.push(gfmTableFromMarkdown(), gfmAutolinkLiteralFromMarkdown())
+}
+const parser = unified().use(remarkParse).use(supportedSyntax)
 
 export interface SlideData {
   /** Editor offset immediately after the preceding separator, or zero at the start. */
