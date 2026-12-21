@@ -8,6 +8,30 @@ export interface SlideData {
   /** Editor offset immediately after the preceding separator, or zero at the start. */
   start: number
   blocks: RootContent[]
+  leadingHeading?: { depth: number, blockIndex: number, standalone: boolean }
+}
+
+function trimImageBoundary(row: PhrasingContent[], leading: boolean): PhrasingContent[] {
+  const trimmed = [...row]
+  while (trimmed.length) {
+    const index = leading ? 0 : trimmed.length - 1
+    const node = trimmed[index]
+    if (node.type === 'text') {
+      const value = leading ? node.value.trimStart() : node.value.trimEnd()
+      if (value) {
+        trimmed[index] = { ...node, value }
+        break
+      }
+    } else if (node.type === 'strong' || node.type === 'emphasis' || node.type === 'link' || node.type === 'linkReference') {
+      const children = trimImageBoundary(node.children, leading)
+      if (children.length) {
+        trimmed[index] = { ...node, children }
+        break
+      }
+    } else if (node.type !== 'break') break
+    trimmed.splice(index, 1)
+  }
+  return trimmed
 }
 
 function imageRows(root: ReturnType<typeof parser.parse>) {
@@ -47,14 +71,9 @@ function imageRows(root: ReturnType<typeof parser.parse>) {
     flush()
     if (rows.length < 2) return rows
     return rows.flatMap((row, index) => {
-      const trimmed = row.map((node, part) => {
-        if (node.type !== 'text') return node
-        let value = node.value
-        if (index > 0 && part === 0) value = value.trimStart()
-        if (index < rows.length - 1 && part === row.length - 1) value = value.trimEnd()
-        return { ...node, value }
-      }).filter(node => node.type !== 'text' || node.value)
-      return trimmed.some(node => node.type !== 'break') ? [trimmed] : []
+      const leading = index > 0 ? trimImageBoundary(row, true) : row
+      const trimmed = index < rows.length - 1 ? trimImageBoundary(leading, false) : leading
+      return trimmed.length ? [trimmed] : []
     })
   }
 
@@ -87,8 +106,18 @@ export function parseSlides(source: string): SlideData[] {
   const root = parser.parse(source)
   const normalize = imageRows(root)
   function appendSlide() {
+    const first = blocks[0]
     const content = normalize(blocks)
-    if (content.length) slides.push({ start, blocks: content })
+    if (!content.length) return
+    const slide: SlideData = { start, blocks: content }
+    if (first.type === 'heading') {
+      slide.leadingHeading = {
+        depth: first.depth,
+        blockIndex: content.findIndex(block => block.type === 'heading' && block.position === first.position),
+        standalone: blocks.length === 1,
+      }
+    }
+    slides.push(slide)
   }
 
   for (const block of root.children) {

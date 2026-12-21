@@ -114,3 +114,14 @@ test('an empty heading remains a heading in the slide model', () => {
   assert.equal(slide.blocks[0].type, 'heading')
   assert.equal(slide.blocks[0].depth, 1)
 })
+
+test('image row boundaries drop hard breaks while caption text retains its breaks', () => {
+  const [slide] = parseSlides('Before  \n![Photo](photo.png)  \nCaption line one  \nCaption line two')
+  assert.deepEqual(slide.blocks.map(block => block.children.map(node => node.type)), [
+    ['text'], ['image'], ['text', 'break', 'text'],
+  ])
+  const [formatted] = parseSlides('![Photo](photo.png) **\\\nCaption line one  \nCaption line two**')
+  const caption = formatted.blocks[1].children[0]
+  assert.equal(caption.type, 'strong')
+  assert.deepEqual(caption.children.map(node => node.type), ['text', 'break', 'text'])
+})

@@ -3,11 +3,12 @@ import { needsMarker } from './listMarker'
 import type { Nodes } from 'mdast'
 import { Fragment, memo, type ReactNode } from 'react'
 import type { SlideData } from './slides'
-import { layoutFor, page } from './layout'
+import { layoutFor, page, rowGap } from './layout'
 import { imageKey, slideImageSources, type SlideImages } from './images'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
-function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: number, parent: Nodes['type'] = 'root'): ReactNode {
+function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: number,
+  parent: Nodes['type'] = 'root', leadingHeading = false): ReactNode {
   const content = 'children' in node
     ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type)}</Fragment>)
     : null
@@ -15,7 +16,7 @@ function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: 
   switch (node.type) {
     case 'heading': {
       const Heading = `h${node.depth}` as const
-      return <Heading>{content}</Heading>
+      return <Heading className={leadingHeading ? 'leading-heading' : undefined}>{content}</Heading>
     }
     case 'paragraph': return <p>{content}</p>
     case 'strong': return <strong>{content}</strong>
@@ -59,7 +60,8 @@ export const Slide = memo(function Slide({ slide, index, cover, theme = presets[
   const layout = layoutFor(slide, index, Boolean(cover))
   const imageCount = slideImageSources(slide).length
   const onlyImages = slide.blocks.every(block => block.type === 'paragraph' && block.children[0]?.type === 'image')
-  const imageHeight = layout.height * (onlyImages ? 1 : .72) / Math.max(1, imageCount)
+  const imageBudget = onlyImages ? layout.height - rowGap * (imageCount - 1) : layout.height * .72
+  const imageHeight = Math.max(1, imageBudget / Math.max(1, imageCount))
   const style = {
     backgroundImage: layout.illustrated ? 'url(' + cover + ')' : undefined,
     aspectRatio: page.width + ' / ' + page.height,
@@ -74,9 +76,12 @@ export const Slide = memo(function Slide({ slide, index, cover, theme = presets[
     '--slide-scale': scale,
     '--heading-size': 'calc(' + layout.headingSize + 'cqw * var(--slide-scale))',
     '--heading-gap': layout.headingGap + 'cqw',
+    '--row-gap': rowGap + 'cqw',
   }
 
   return <div className={'slide ' + (layout.illustrated ? 'cover' : layout.kind)} style={style}>
-    {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block, images, imageHeight)}</Fragment>)}
+    {slide.blocks.map((block, i) => <Fragment key={i}>
+      {renderBlock(block, images, imageHeight, 'root', i === slide.leadingHeading?.blockIndex)}
+    </Fragment>)}
   </div>
 })

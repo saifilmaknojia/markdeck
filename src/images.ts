@@ -10,6 +10,7 @@ export interface SlideImage {
 export type SlideImages = ReadonlyMap<string, SlideImage>
 
 const maxBytes = 10 * 1024 * 1024
+const maxPixels = 16_000_000
 const maxSide = 1920
 
 export function remoteImageUrl(source: string) {
@@ -59,12 +60,17 @@ export function slideImageSources(slide: SlideData) {
 
 export async function decodeSlideImage(blob: Blob): Promise<SlideImage> {
   if (blob.size > maxBytes) throw new Error('Image exceeds 10 MB')
-  const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer())
-  const signature = String.fromCharCode(...bytes)
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  const signature = String.fromCharCode(...bytes.subarray(0, 12))
   const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
   if (!jpeg && !signature.startsWith('\x89PNG\r\n\x1a\n')
     && !/^GIF8[79]a/.test(signature) && !/^RIFF....WEBP/s.test(signature)) {
     throw new Error('Unsupported image format')
+  }
+  const { imageSize } = await import('image-size')
+  const { width, height } = imageSize(bytes)
+  if (width <= 0 || height <= 0 || width * height > maxPixels) {
+    throw new Error('Invalid or oversized image dimensions')
   }
 
   const bitmap = await createImageBitmap(blob)

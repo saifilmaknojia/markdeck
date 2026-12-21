@@ -36,7 +36,7 @@ export function withSlideCopies<T>(slides: Iterable<Element>, read: (slide: HTML
 
 export function slideFitKey(slide: SlideData, index: number, font: string, cover: boolean) {
   // Source offsets change when earlier slides are edited, but don't affect layout.
-  return JSON.stringify([index === 0, cover && index === 0, font, slide.blocks],
+  return JSON.stringify([index === 0, cover && index === 0, font, slide.leadingHeading, slide.blocks],
     (key, value) => key === 'position' ? undefined : value)
 }
 

@@ -2,12 +2,13 @@ import type { SlideData } from './slides'
 
 // Coordinates are fractions of a 100-unit-wide slide, independent of the renderer.
 export const page = { width: 100, height: 56.25 }
+export const rowGap = 1.4
 
 export function layoutFor(slide: SlideData, index: number, sample: boolean) {
   const first = slide.blocks[0]
-  const h1 = first.type === 'heading' && first.depth === 1
+  const h1 = (slide.leadingHeading?.depth ?? (first.type === 'heading' ? first.depth : undefined)) === 1
   const kind = h1 && index === 0 ? 'title'
-    : h1 && slide.blocks.length === 1 ? 'section' : 'content'
+    : h1 && (slide.leadingHeading?.standalone ?? slide.blocks.length === 1) ? 'section' : 'content'
   const illustrated = kind === 'title' && sample
   const inset = 7
   const top = illustrated ? 9 : 8

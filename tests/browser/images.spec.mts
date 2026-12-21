@@ -35,7 +35,7 @@ test('local and opted-in remote images share preview geometry and embed in Power
   })
 
   const deck = [
-    'Before **![Local photo][local]** after',
+    '# **![Local photo][local]** Before after',
     '',
     '---',
     '',
@@ -81,6 +81,12 @@ test('local and opted-in remote images share preview geometry and embed in Power
 
   await page.getByRole('button', { name: 'Slide 1', exact: true }).click()
   const local = preview.getByRole('img', { name: 'Local photo' })
+  const heading = preview.locator('.slide.title .leading-heading')
+  await expect(heading).toHaveText('Before after')
+  const headingSize = await heading.evaluate(element => {
+    const slide = element.closest('.slide')!
+    return parseFloat(getComputedStyle(element).fontSize) / slide.getBoundingClientRect().width
+  })
   const imageData = (await local.getAttribute('src'))!
   const bounds = (await local.boundingBox())!
   expect(bounds.width / bounds.height).toBeCloseTo(2, 2)
@@ -118,6 +124,7 @@ test('local and opted-in remote images share preview geometry and embed in Power
   expect(first).toContain('Before')
   expect(first).toContain('after')
   expect(first).toContain('descr="Local photo"')
+  expect(first).toContain(`sz="${Math.round(headingSize * 1280 * 75)}"`)
   expect(third).toContain('descr="Remote photo"')
   expect(second).toContain('Missing photo')
   expect(second).toContain('Blocked source')
@@ -152,4 +159,39 @@ test('local references with the same filename stay as distinct fallbacks', async
   await expect(page.getByRole('status')).toHaveText('Local image filenames must match a single Markdown path.')
   const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
   await expect(preview).toHaveText('OneTwo')
+})
+
+test('oversized raster headers are rejected before browser decoding', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.createImageBitmap = async () => {
+      document.documentElement.dataset.bitmapDecode = 'called'
+      throw new Error('Unexpected decode')
+    }
+  })
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('![Large image](large.png)')
+  const pngHeader = Buffer.from('89504e470d0a1a0a0000000d494844520000400000004000', 'hex')
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'large.png', mimeType: 'image/png', buffer: pngHeader,
+  })
+  await expect(page.getByRole('status')).toHaveText('Couldn’t load 1 image.')
+  await expect(page.locator('html')).not.toHaveAttribute('data-bitmap-decode')
+})
+
+test('portrait image rows reserve space for their gaps', async ({ page }) => {
+  await page.goto('/')
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 20
+    canvas.height = 40
+    return canvas.toDataURL().split(',')[1]
+  })
+  const deck = Array.from({ length: 7 }, () => '![Portrait](portrait.png)').join('\n\n')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill(deck)
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  await expect(preview.getByRole('img')).toHaveCount(7)
+  await expect(page.locator('.overflow-warning')).toBeEmpty()
 })

@@ -27,7 +27,7 @@ starry sky. Editing the sample or customizing the preset gives a clean title.
   **Load remote images**. This contacts the linked hosts, which can see your IP address.
   MarkDeck sends requests without cookies or a referrer. The host must allow
   cross-origin access over HTTPS and serve the image directly.
-- PNG, JPEG, GIF, and WebP files up to 10 MB are supported. Animated images use
+- PNG, JPEG, GIF, and WebP files up to 10 MB and 16 megapixels are supported. Animated images use
   a still frame. MarkDeck fits images to the slide while keeping their proportions
   and embeds the loaded image bytes in the PowerPoint file. Missing or invalid
   images use their alt text, or “Image unavailable” if the alt text is empty.
