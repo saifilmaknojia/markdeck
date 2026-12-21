@@ -16,7 +16,8 @@ No account, backend, database or AI service is required.
    and fenced code. Preserve code indentation and use a monospace font.
 4. Open directly into the Filmstrip editor with light and dark modes.
    Show a live 16:9 preview, cursor tracking, thumbnails and navigation.
-   Fullscreen preview supports arrow keys and Escape to return.
+   Fullscreen preview with arrow keys and Escape is planned in
+   [#18](https://github.com/saifilmaknojia/markdeck/issues/18).
 5. A first slide starting with `#` gets a clean title layout. Only the unchanged
    sample uses preset artwork (Executive mountains by default, Minimal dunes
    or Midnight stars). A later slide containing just a level-one heading
@@ -26,16 +27,28 @@ No account, backend, database or AI service is required.
 7. Download a .pptx with editable PowerPoint text and lists. Preserve slide
    order, content, styling and layout as closely as font availability allows.
 
-## Design decisions still open
+## Overflow and limitations
 
-- For overflow, try modest font reduction with a readable minimum, then warn.
-  Confirm the threshold and export behavior. Never silently drop text or add slides.
+Slides shrink in 5% steps to a minimum of 80%. If content still overflows,
+the editor warns and export asks for confirmation; content may extend beyond
+the slide edge. Never silently drop text or add slides. PowerPoint font
+substitution may change wrapping; browser and XML tests cannot prove how a
+deck will look or remain editable in PowerPoint.
 
 ## Technical approach
 
 Use React, TypeScript, Vite and plain CSS. Parse Markdown with Remark into
 a shared slide model. Calculate layout once for the browser preview and
-PptxGenJS export. Keep slide text editable throughout the process.
+PptxGenJS export. Keep slide text editable throughout the process. Browser
+measurement uses a fixed 1280×720 canvas so resizing the editor does not
+change export. JSZip works around duplicate paragraph settings in PptxGenJS.
+
+The static Vite build in `dist/` deploys to Cloudflare Workers static assets
+using `wrangler.jsonc`; Cloudflare Web Analytics loads on the live site.
+Markdown and deck generation stay local. No draft is recovered on refresh.
+CI runs unit tests and Chromium browser tests; the latter also builds and
+type-checks. Browser export tests inspect selected PPTX XML, not PowerPoint
+rendering. See the README for the code map and local commands.
 
 ## MVP acceptance example
 

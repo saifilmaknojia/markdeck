@@ -31,6 +31,8 @@ See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Ais
 With Node.js 26 and npm, run `npm ci` once, then `npm run dev` and open
 the local address Vite prints. Run `npm test` for the parser, layout and export checks
 and `npm run build` to type-check and build.
+Run `npm run test:browser` for the Playwright browser checks (install Chromium
+with `npx playwright install chromium` first).
 
 ## Follow an edit through the code
 
@@ -57,7 +59,8 @@ and `npm run build` to type-check and build.
 Try adding a line of `---` inside the last slide's code fence, then move it
 after the heading. [The tests](tests/slides.test.mjs) cover these slide boundaries.
 [GitHub Actions](.github/workflows/ci.yml) installs locked dependencies,
-runs the tests and builds the app on pull requests and pushes to main.
+runs the unit and browser tests, and builds the app on pull requests and
+pushes to main.
 
 - [Product requirements and sample deck](PROJECT.md)
 - [Development workflow](AGENTS.md)
