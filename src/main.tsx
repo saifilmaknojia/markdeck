@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { measureSlideFits, slideFitKey, type SlideFit } from './slideFit'
 import './style.css'
 import { Divider, initialSplit } from './Divider'
@@ -21,6 +21,7 @@ const icons = {
   folder: 'M3 18V5h7l2 2h8v3M3 19l3-9h16l-3 9z',
   prev: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
+  fullscreen: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
   file: 'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h5',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
 }
@@ -49,6 +50,10 @@ function App() {
   const editor = useRef<HTMLTextAreaElement>(null)
   const strip = useRef<HTMLElement>(null)
   const preview = useRef<HTMLDivElement>(null)
+  const playback = useRef<HTMLDialogElement>(null)
+  const playbackScreen = useRef<HTMLDivElement>(null)
+  const exitPlayback = useRef<HTMLButtonElement>(null)
+  const previewButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
   // Reuse the parsed deck when only the cursor, selected slide or theme changes.
@@ -102,6 +107,44 @@ function App() {
     } else {
       preview.current?.focus({ preventScroll: true })
     }
+  }
+
+  useEffect(() => {
+    const dialog = playback.current!
+    function syncFullscreen() {
+      if (!document.fullscreenElement && dialog.open) dialog.close()
+    }
+    dialog.addEventListener('fullscreenchange', syncFullscreen)
+    return () => dialog.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
+
+  function startPlayback() {
+    const dialog = playback.current!
+    dialog.showModal()
+    // The modal already fills the viewport if native fullscreen is unavailable.
+    if (document.fullscreenEnabled) void playbackScreen.current!.requestFullscreen().catch(() => {})
+  }
+
+  function stopPlayback() {
+    const dialog = playback.current!
+    if (document.fullscreenElement === playbackScreen.current) {
+      void document.exitFullscreen().catch(() => dialog.close())
+    } else {
+      dialog.close()
+    }
+  }
+
+  function slideArrow(event: KeyboardEvent, changeSlide: (index: number) => void) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const index = current + (event.key === 'ArrowLeft' ? -1 : 1)
+    if (index >= 0 && index < slides.length) changeSlide(index)
+  }
+
+  function selectPlaybackSlide(index: number) {
+    setSelection({ slide: index })
+    if (index === 0 || index === slides.length - 1) exitPlayback.current?.focus()
   }
 
   // Keep a real link available if the browser blocks an automatic download.
@@ -205,14 +248,10 @@ function App() {
         <footer>{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</footer>
       </section>
       <Divider percent={split} resize={setSplit}/>
-      <section className="stage" aria-label="Slide preview" onKeyDown={event => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-        event.preventDefault()
-        navigate(current + (event.key === 'ArrowLeft' ? -1 : 1))
-      }}>
+      <section className="stage" aria-label="Slide preview" onKeyDown={event => slideArrow(event, navigate)}>
         <div className="bar">
-          <span>Preview</span>
+          <button ref={previewButton} disabled={!slides.length || loading}
+            aria-haspopup="dialog" onClick={startPlayback}><Icon name="fullscreen"/>Preview</button>
           <button aria-label="Previous slide" disabled={!current} onClick={() => navigate(current - 1)}><Icon name="prev"/></button>
           <span aria-live="polite">{slides.length ? current+1 : 0} / {slides.length}</span>
           <button aria-label="Next slide" disabled={current+1 >= slides.length} onClick={() => navigate(current + 1)}><Icon name="next"/></button>
@@ -246,6 +285,28 @@ function App() {
         </nav>
       </section>
     </main>
+    <dialog ref={playback} className="playback" aria-label="Fullscreen slide preview"
+      onKeyDown={event => slideArrow(event, selectPlaybackSlide)}
+      onCancel={event => {
+        event.preventDefault()
+        stopPlayback()
+      }}
+      onClose={() => previewButton.current?.focus({ preventScroll: true })}>
+      <div ref={playbackScreen} className="playback-screen">
+        <div className="canvas">
+          {slides.length > 0 && <div className="paper"><Slide key={current} index={current}
+            cover={cover} theme={theme} slide={slides[current]} scale={fits[current]?.scale}/></div>}
+        </div>
+        <div className="bar">
+          <button ref={exitPlayback} autoFocus onClick={stopPlayback}>Exit fullscreen</button>
+          <button aria-label="Previous slide" disabled={!current}
+            onClick={() => selectPlaybackSlide(current - 1)}><Icon name="prev"/></button>
+          <span aria-live="polite">{slides.length ? current + 1 : 0} / {slides.length}</span>
+          <button aria-label="Next slide" disabled={current + 1 >= slides.length}
+            onClick={() => selectPlaybackSlide(current + 1)}><Icon name="next"/></button>
+        </div>
+      </div>
+    </dialog>
   </div>
 }
 

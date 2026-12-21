@@ -160,6 +160,28 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
   box-shadow: 0 4px 18px #15154014;
 }
 .paper { width: min(90cqw, 165cqh) }
+.workspace:has(.playback[open]) > :is(header, main) { visibility: hidden }
+.playback {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+}
+.playback-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #101115;
+  color: #f2f3fa;
+}
+.playback .paper { width: min(100cqw, 177.7778cqh); border-radius: 0 }
+.playback .bar { color: inherit; flex-shrink: 0 }
+.playback button:hover:enabled { background: #333640 }
 .slide {
   display: flex;
   flex-direction: column;
