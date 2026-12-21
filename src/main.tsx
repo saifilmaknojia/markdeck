@@ -7,7 +7,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { defaultPreset, matchesPreset, presets, type Preset } from './themes'
 import { Slide } from './Slide'
 import { decodeSlideImage, fetchSlideImage, imageKey, localImageName, matchLocalImages, remoteImageUrl, slideImageSources, type SlideImages } from './images'
-import { contentStart, parseSlides, selectionCaret, slideAtCaret } from './slides'
+import { contentStart, imageInsertionOffset, parseSlides, selectionCaret, slideAtCaret } from './slides'
 import desert from './desert.svg?raw'
 import dunes from './dunes.svg?raw'
 import night from './night.svg?raw'
@@ -226,11 +226,7 @@ function App() {
 
   function insertImage(alt: string, destination: string) {
     const field = editor.current!
-    const blocks = slides[current]?.blocks ?? []
-    const caret = field.selectionEnd
-    const block = blocks.find(block =>
-      caret >= (block.position?.start.offset ?? Infinity) && caret <= (block.position?.end.offset ?? -1))
-    const offset = (block ?? blocks.at(-1))?.position?.end.offset ?? source.length
+    const offset = imageInsertionOffset(source, slides[current], field.selectionEnd)
     const label = alt.replace(/[\r\n]/g, ' ').replace(/[\\\[\]]/g, '\\$&')
     const url = destination.replace(/[<>\\]/g, character => '%' + character.charCodeAt(0).toString(16))
     const before = offset > 0 ? '\n\n' : ''

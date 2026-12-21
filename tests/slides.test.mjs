@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { slideAtCaret, selectionCaret, parseSlides } from '../src/slides.ts'
+import { slideAtCaret, selectionCaret, parseSlides, imageInsertionOffset } from '../src/slides.ts'
 
 // Dragging the same range in opposite directions should preview opposite slides.
 test('preview follows the active end of a selection across slides', () => {
@@ -124,4 +124,20 @@ test('image row boundaries drop hard breaks while caption text retains its break
   const caption = formatted.blocks[1].children[0]
   assert.equal(caption.type, 'strong')
   assert.deepEqual(caption.children.map(node => node.type), ['text', 'break', 'text'])
+})
+
+test('image insertion stays outside fenced code and preserves its indentation', () => {
+  for (const code of [
+    '```js\nconst x = 1',
+    '~~~\nexample\n```',
+    '````\nexample\n```',
+    '  ```\n  example',
+    '~~~',
+  ]) {
+    const source = 'Intro\n\n' + code
+    assert.equal(imageInsertionOffset(source, parseSlides(source)[0], source.length), 7)
+  }
+  for (const code of ['```js\nconst x = 1\n```', '~~~\nexample\n  ~~~~  ', '    indented code']) {
+    assert.equal(imageInsertionOffset(code, parseSlides(code)[0], code.length), code.length)
+  }
 })

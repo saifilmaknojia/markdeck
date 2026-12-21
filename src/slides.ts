@@ -171,3 +171,22 @@ export function selectionCaret(field: Pick<HTMLTextAreaElement,
 export function contentStart(slide: SlideData) {
   return slide.blocks[0].position?.start.offset ?? slide.start
 }
+
+export function imageInsertionOffset(source: string, slide: SlideData | undefined, caret: number) {
+  const blocks = slide?.blocks ?? []
+  const block = blocks.find(({ position }) =>
+    position && caret >= position.start.offset! && caret <= position.end.offset!) ?? blocks.at(-1)
+  const end = block?.position?.end.offset ?? source.length
+  if (block?.type !== 'code' || !block.position) return end
+
+  const start = block.position.start.offset!
+  const lines = source.slice(start, end).split(/\r\n?|\n/)
+  const opening = lines[0].match(/^(`{3,}|~{3,})/)?.[1]
+  if (!opening) return end
+  const closing = lines.at(-1)?.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)?.[1]
+  if (lines.length > 1 && closing?.startsWith(opening)) return end
+
+  // Preserve the opening line's indentation when inserting before an unfinished fence.
+  return Math.max(source.startsWith('\uFEFF') ? 1 : 0,
+    source.lastIndexOf('\n', start - 1) + 1, source.lastIndexOf('\r', start - 1) + 1)
+}

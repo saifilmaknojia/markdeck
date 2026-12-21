@@ -280,3 +280,24 @@ test('Add image inserts editable links for local files and approved HTTPS URLs',
   await expect(page.getByRole('button', { name: 'Choose files for local image links' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Load linked image', exact: true })).toBeVisible()
 })
+
+test('Add image inserts before an unfinished code fence and exports a picture', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.getByRole('textbox', { name: 'Markdown' })
+  const source = '## Snippet\n\n```js\nconst x = 1'
+  await editor.fill(source)
+  await page.getByRole('button', { name: 'Add image', exact: true }).click()
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await page.getByRole('dialog', { name: 'Add image' }).locator('input[type=file]').setInputFiles({
+    name: 'Diagram.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  await expect(editor).toHaveValue(/!\[Diagram\]\(<Diagram\.png>\)\n\n```js\nconst x = 1$/)
+  const preview = page.getByRole('group', { name: /Preview, use left and right arrows/ })
+  await expect(preview.getByRole('img', { name: 'Diagram' })).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const pptx = await JSZip.loadAsync(await readFile((await (await download).path())!))
+  const slide = await pptx.file('ppt/slides/slide1.xml')!.async('string')
+  expect(slide).toContain('descr="Diagram"')
+  expect(slide).toContain('const x = 1')
+})
