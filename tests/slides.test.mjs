@@ -143,7 +143,7 @@ test('recognize breaks across large decks with different line endings', () => {
 test('the starter deck preserves JavaScript formatting', () => {
   const sample = readFileSync(new URL('../src/sample.md', import.meta.url), 'utf8')
   const slides = parseSlides(sample)
-  assert.equal(slides.length, 4)
+  assert.equal(slides.length, 9)
   const code = slides[3].blocks.at(-1)
   assert.equal(code.type, 'code')
   assert.equal(code.lang, 'javascript')

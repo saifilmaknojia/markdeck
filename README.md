@@ -6,6 +6,9 @@ MarkDeck is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
 Markdown, local images, and PowerPoint generation stay in your browser.
 Refreshing resets the sample deck.
+The nine-slide sample demonstrates tables, links, a bundled desert image,
+section layouts, nested lists, formatting, code, line breaks, and a horizontal rule.
+Its image is available immediately without loading anything from an external host.
 
 Click the preview canvas or a thumbnail and press ← or → to change slides.
 Click **Preview** for fullscreen playback. Press Escape to return to the editor.

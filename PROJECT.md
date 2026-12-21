@@ -28,6 +28,12 @@ No account, backend, database or AI service is required.
 
 ## Markdown images
 
+The nine-slide starter deck includes a bundled PNG of the existing desert
+illustration, initialized as a local attachment. It demonstrates images without
+external requests alongside tables, hyperlinks, section layouts, nested lists,
+inline and fenced code, emphasis, hard line breaks, and a horizontal rule.
+Opening a Markdown file clears attachments, including the bundled sample image.
+
 Standard Markdown image links and references render as image rows. The
 **Add image** button inserts a Markdown link from a selected file or HTTPS URL.
 Users can also type links directly and attach or load their images. MarkDeck
