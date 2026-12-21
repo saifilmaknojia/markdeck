@@ -36,6 +36,19 @@ and slide layout for previews and embedded PowerPoint pictures. Unavailable
 images render their alt text. See [Add images](README.md#add-images) for
 format, filename, and remote-host requirements.
 
+## Tables and hyperlinks
+
+Pipe tables use a header row, equal-width columns, wrapped cell text and Markdown
+column alignment. Preview, thumbnails and fullscreen share their styling. Export
+uses native editable PowerPoint tables with browser-measured row heights and
+column widths, without automatic pagination. Uneven rows are padded to preserve
+all authored cells. Inline formatting and links work in cells; images use alt text.
+
+Inline, reference and web autolinks preserve formatted labels and safe clickable
+destinations in preview and PowerPoint. HTTP, HTTPS and mailto URLs are allowed;
+other destinations render as plain text. Preview links open a new tab with no
+opener or referrer. Thumbnails show link styling without nested interactive links.
+
 ## Overflow and limitations
 
 Slides shrink in 5% steps to a minimum of 80%. If content still overflows,
@@ -82,5 +95,5 @@ Open the file in PowerPoint and edit a heading to verify editability.
 
 ## Later
 
-Draft recovery, tables, charts, drag-and-drop editing and syntax
+Draft recovery, charts, drag-and-drop editing and syntax
 highlighting are deferred. Track priorities in the [future backlog](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Afuture).

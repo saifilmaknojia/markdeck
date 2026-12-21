@@ -3,8 +3,9 @@ import { needsMarker } from './listMarker.ts'
 import { measurementHeight, measurementWidth, withSlideCopies } from './slideFit.ts'
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
-import type { Nodes } from 'mdast'
+import type { Nodes, Table } from 'mdast'
 import type { SlideData } from './slides'
+import { safeLink } from './links.ts'
 
 // Measure the same 16:9 layout at 1280×720 CSS pixels, independent of pane size.
 // PowerPoint positions are inches and font sizes are points.
@@ -18,6 +19,12 @@ function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.
   switch (node.type) {
     case 'strong': return node.children.flatMap(child => runs(child, { ...options, bold: true }))
     case 'emphasis': return node.children.flatMap(child => runs(child, { ...options, italic: true }))
+    case 'link': {
+      const url = safeLink(node.url)
+      return node.children.flatMap(child => runs(child, url
+        ? { ...options, hyperlink: { url, tooltip: node.title ?? undefined }, underline: { style: 'sng' } }
+        : options))
+    }
     case 'inlineCode': return [{ text: node.value, options: { ...options, fontFace: mono } }]
     case 'break': return [{ text: '\n', options }]
     case 'image':
@@ -31,7 +38,7 @@ function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.
 
 // Match rendered blocks in document order. A nested list owns its own numbering.
 export function textBlocks(slide: SlideData) {
-  const blocks: { text: PptxGenJS.TextProps[], rule?: boolean, bullet?: { type?: 'number', numberStartAt?: number } }[] = []
+  const blocks: { text: PptxGenJS.TextProps[], table?: Table, rule?: boolean, bullet?: { type?: 'number', numberStartAt?: number } }[] = []
   function visit(node: Nodes) {
     if (node.type === 'list') {
       node.children.forEach((item, i) => {
@@ -47,6 +54,8 @@ export function textBlocks(slide: SlideData) {
       })
     } else if (node.type === 'blockquote') {
       node.children.forEach(visit)
+    } else if (node.type === 'table') {
+      blocks.push({ text: [], table: node })
     } else if (node.type === 'thematicBreak') {
       blocks.push({ text: [], rule: true })
     } else if (node.type !== 'definition') {
@@ -69,6 +78,7 @@ export interface Box {
   heading: boolean
   code: boolean
   image?: { data: string, alt: string }
+  table?: { rowHeights: number[], columnWidths: number[], margin: [number, number, number, number], border: number }
 }
 
 export interface Page {
@@ -97,7 +107,7 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
 
     const blocks = textBlocks(slide)
     if (blocks.length !== boxes.length) throw new Error('Unexpected slide structure')
-    blocks.forEach(({ text, bullet, rule }, j) => {
+    blocks.forEach(({ text, bullet, rule, table }, j) => {
       const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code, image } = boxes[j]
       if (image) {
         out.addImage({ ...image, altText: image.alt, x, y, w, h })
@@ -107,14 +117,34 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
         rect(x, y, w, Math.max(h, 1 / 72), ink)
         return
       }
+      if (table) {
+        const measured = boxes[j].table
+        if (!measured) throw new Error('Missing table measurements')
+        out.addTable(table.children.map((row, rowIndex) => row.children.map((cell, columnIndex) => ({
+          text: cell.children.flatMap(child => runs(child, { color: rowIndex === 0 ? paper : ink })),
+          options: {
+            bold: rowIndex === 0, color: rowIndex === 0 ? paper : ink,
+            fill: { color: rowIndex === 0 ? ink : paper },
+            align: table.align?.[columnIndex] ?? 'left',
+            lineSpacing, paraSpaceAfter: 0, paraSpaceBefore: 0,
+          },
+        }))), {
+          x, y, w, h, fontFace, fontSize, valign: 'top',
+          objectName: 'Markdown table', autoPage: false,
+          colW: measured.columnWidths, rowH: measured.rowHeights,
+          margin: measured.margin, border: { type: 'solid', color: ink, pt: measured.border },
+        })
+        return
+      }
       // PowerPoint automatic numbering only supports start values 1 through 32767.
       const start = bullet?.numberStartAt
       const literal = start !== undefined && (start < 1 || start > 32767)
       const indent = bullet ? fontSize * 1.5 : 0
       // A wrapped line within a list item is a continuation, not a new bullet.
-      const content = bullet ? text.flatMap(run => (run.text ?? '').split('\n').map((part, index) => ({
+      const coloredText = text.map(run => ({ ...run, options: { color: code || section ? paper : ink, ...run.options } }))
+      const content: PptxGenJS.TextProps[] = bullet ? coloredText.flatMap(run => (run.text ?? '').split('\n').map((part, index) => ({
         text: part, options: { ...run.options, softBreakBefore: index > 0 },
-      }))) : text
+      }))) : coloredText
       if (literal) content.unshift({ text: start + '. ', options: {} })
       out.addText(content, {
         x: x - indent / 72, y, w: w + indent / 72, h,
@@ -153,10 +183,11 @@ export function overflowingSlides(pages: Page[]) {
 export function measure(strip: HTMLElement): Page[] {
   return withSlideCopies(strip.querySelectorAll('.slide'), copy => {
       const origin = copy.getBoundingClientRect()
-      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,hr,.literal,li.outer-marker'), el => {
+      const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,hr,table,.literal,li.outer-marker'), el => {
         const img = el.querySelector<HTMLImageElement>(':scope > .markdown-image')
         const bounds = (img ?? el).getBoundingClientRect()
-        const style = getComputedStyle(el)
+        const table = el instanceof HTMLTableElement ? el : undefined
+        const style = getComputedStyle(table?.rows[0].cells[0] ?? el)
         return {
           x: (bounds.x - origin.x) / pixelsPerInch, y: (bounds.y - origin.y) / pixelsPerInch,
           w: bounds.width / pixelsPerInch,
@@ -166,6 +197,13 @@ export function measure(strip: HTMLElement): Page[] {
           charSpacing: (parseFloat(style.letterSpacing) || 0) * points,
           heading: el.matches('h1,h2,h3,h4,h5,h6'), code: el.matches('pre'),
           image: img ? { data: img.src, alt: img.alt } : undefined,
+          table: table ? {
+            rowHeights: Array.from(table.rows, row => row.getBoundingClientRect().height / pixelsPerInch),
+            columnWidths: Array.from(table.rows[0].cells, cell => cell.getBoundingClientRect().width / pixelsPerInch),
+            margin: [parseFloat(style.paddingTop), parseFloat(style.paddingRight),
+              parseFloat(style.paddingBottom), parseFloat(style.paddingLeft)].map(value => value / pixelsPerInch) as [number, number, number, number],
+            border: parseFloat(style.borderTopWidth) * points,
+          } : undefined,
         }
       })
       const kind = copy.classList.contains('cover') ? 'cover' : copy.classList.contains('title') ? 'title'

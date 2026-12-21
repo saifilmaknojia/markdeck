@@ -364,7 +364,7 @@ function App() {
               setSelection({ slide: i })
             }}
             onDoubleClick={() => editSlide(i)}>
-            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale} images={images}/>
+            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale} images={images} interactive={false}/>
             <span>{i + 1}{fits[i]?.overflows && <strong className="overflow-badge" aria-hidden="true">!</strong>}</span>
           </button>)}
         </nav>

@@ -9,6 +9,39 @@ import { presets, matchesPreset } from '../src/themes.ts'
 import { parseSlides } from '../src/slides.ts'
 import { overflowingSlides, presentation, pptxFile, textBlocks } from '../src/powerpoint.ts'
 
+test('preview uses real table cells and safe formatted links', async t => {
+  const render = await slideRenderer(t)
+  const [slide] = parseSlides('| Name | Link |\n| :--- | ---: |\n| **MarkDeck** | [*Read*][doc] |\n\n[doc]: https://example.com "Guide"\n\n[Bad](javascript:alert(1))')
+  const html = render(slide)
+  assert.match(html, /<table><thead><tr><th scope="col"/)
+  assert.match(html, /<td style="text-align:right"><a href="https:\/\/example.com\/" title="Guide" target="_blank" rel="noopener noreferrer"><em>Read<\/em><\/a>/)
+  assert.match(html, /<p>Bad<\/p>/)
+  assert.doesNotMatch(html, /javascript:/)
+})
+
+test('tables export as editable native cells with measured dimensions and hyperlinks', async () => {
+  const slides = parseSlides('| Name | Link |\n| :--- | ---: |\n| **MarkDeck** | [*Read*](https://example.com/?x=1&y=2) |')
+  const pages = [{ kind: 'content', boxes: [{
+    x: 1, y: 1, w: 10, h: 1.5, fontSize: 18, lineSpacing: 23.4,
+    fontFace: 'Arial', heading: false, code: false,
+    table: { rowHeights: [.5, 1], columnWidths: [5, 5], margin: [.05, .1, .05, .1], border: .75 },
+  }] }]
+  const zip = await JSZip.loadAsync(await (await pptxFile(presentation(slides, pages, ''))).arrayBuffer())
+  const xml = await zip.file('ppt/slides/slide1.xml').async('string')
+  const relationships = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string')
+  assert.equal(zip.file(/^ppt\/slides\/slide\d+\.xml$/).length, 1)
+  assert.match(xml, /<a:tbl>/)
+  assert.equal(xml.match(/<a:tc>/g)?.length, 4)
+  assert.match(xml, /<a:gridCol w="4572000"\/>/)
+  assert.match(xml, /<a:tr h="457200">/)
+  assert.match(xml, /<a:tr h="914400">/)
+  assert.match(xml, /algn="r"/)
+  assert.match(xml, / b="1"/)
+  assert.match(xml, / i="1"/)
+  assert.match(xml, /<a:hlinkClick/)
+  assert.match(relationships, /Target="https:\/\/example.com\/\?x=1&amp;y=2"/)
+})
+
 // Substitute fixed measurements for the browser and inspect the actual downloaded format.
 async function exportSlides(source, theme) {
   const slides = parseSlides(source)

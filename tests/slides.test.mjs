@@ -3,6 +3,32 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { slideAtCaret, selectionCaret, parseSlides, imageInsertionOffset } from '../src/slides.ts'
 
+test('table delimiters stay within slides and uneven cells preserve content', () => {
+  const source = '| Left | Right |\n| :--- | ---: |\n| **one** | `two` |\n| short |\n| a | b | extra |\n\n---\nAfter'
+  const slides = parseSlides(source)
+  assert.equal(slides.length, 2)
+  const table = slides[0].blocks[0]
+  assert.equal(table.type, 'table')
+  assert.deepEqual(table.align, ['left', 'right'])
+  assert.deepEqual(table.children.map(row => row.children.length), [3, 3, 3, 3])
+  assert.equal(table.children[1].children[0].children[0].type, 'strong')
+  assert.equal(table.children[1].children[1].children[0].type, 'inlineCode')
+  assert.equal(table.children[3].children[2].children[0].value, 'extra')
+  assert.equal(slideAtCaret(slides, source.indexOf('After')), 1)
+})
+
+test('inline and reference links preserve formatting inside tables and across slides', () => {
+  const slides = parseSlides('[**Site**][doc]\n\n---\n| Link |\n| --- |\n| [*Read*][DOC] |\n\n[doc]: https://example.com "Guide"')
+  const first = slides[0].blocks[0].children[0]
+  const cell = slides[1].blocks[0].children[1].children[0].children[0]
+  assert.equal(first.type, 'link')
+  assert.equal(first.children[0].type, 'strong')
+  assert.equal(cell.type, 'link')
+  assert.equal(cell.url, 'https://example.com')
+  assert.equal(cell.title, 'Guide')
+  assert.equal(cell.children[0].type, 'emphasis')
+})
+
 // Dragging the same range in opposite directions should preview opposite slides.
 test('preview follows the active end of a selection across slides', () => {
   const range = { value: 'First\n---\nSecond', selectionStart: 2, selectionEnd: 13 }
