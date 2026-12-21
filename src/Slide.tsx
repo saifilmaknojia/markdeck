@@ -39,7 +39,10 @@ function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: 
       const width = imageHeight * image.width / image.height
       return <img className="markdown-image" src={image.data} alt={node.alt ?? ''}
         width={image.width} height={image.height}
-        style={{ width: `min(100%, calc(${width}cqw * var(--slide-scale)))` }}/>
+        style={{
+          width: `min(100%, calc(${width}cqw * var(--slide-scale)))`,
+          aspectRatio: `${image.width} / ${image.height}`,
+        }}/>
     }
     case 'imageReference': return node.alt || 'Image unavailable'
     case 'thematicBreak': return <hr/>

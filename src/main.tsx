@@ -207,6 +207,7 @@ function App() {
         try {
           loaded.set(key, await decode(value))
         } catch {
+          loaded.delete(key)
           failed++
         }
       }

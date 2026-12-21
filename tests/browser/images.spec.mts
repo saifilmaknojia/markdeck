@@ -137,17 +137,42 @@ test('local and opted-in remote images share preview geometry and embed in Power
   }
 })
 
-test('invalid local image bytes keep the fallback visible', async ({ page }) => {
+test('invalid local replacements restore the fallback', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Markdown' }).fill('![Safe fallback](picture.png)')
-  await page.locator('input[type=file][multiple]').setInputFiles({
+  const picker = page.locator('input[type=file][multiple]')
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await picker.setInputFiles({
+    name: 'picture.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  await expect(preview.getByRole('img', { name: 'Safe fallback' })).toBeVisible()
+  await picker.setInputFiles({
     name: 'picture.png', mimeType: 'image/png',
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'),
   })
   await expect(page.getByRole('status')).toHaveText('Couldn’t load 1 image.')
-  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
   await expect(preview).toHaveText('Safe fallback')
   await expect(preview.getByRole('img')).toHaveCount(0)
+})
+
+test('downsampling preserves the displayed aspect ratio of a very narrow image', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('![Narrow picture](narrow.png)')
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 4000
+    return canvas.toDataURL().split(',')[1]
+  })
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'narrow.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  const image = preview.getByRole('img', { name: 'Narrow picture' })
+  await expect(image).toBeVisible()
+  const bounds = (await image.boundingBox())!
+  expect(bounds.width / bounds.height).toBeCloseTo(1 / 4000, 4)
 })
 
 test('local references with the same filename stay as distinct fallbacks', async ({ page }) => {
