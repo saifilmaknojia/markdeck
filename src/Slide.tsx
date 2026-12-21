@@ -4,11 +4,12 @@ import type { Nodes } from 'mdast'
 import { Fragment, memo, type ReactNode } from 'react'
 import type { SlideData } from './slides'
 import { layoutFor, page } from './layout'
+import { imageKey, slideImageSources, type SlideImages } from './images'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
-function renderBlock(node: Nodes, parent: Nodes['type'] = 'root'): ReactNode {
+function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: number, parent: Nodes['type'] = 'root'): ReactNode {
   const content = 'children' in node
-    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, node.type)}</Fragment>)
+    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type)}</Fragment>)
     : null
 
   switch (node.type) {
@@ -31,8 +32,15 @@ function renderBlock(node: Nodes, parent: Nodes['type'] = 'root'): ReactNode {
       ? <div className="literal">{node.value}</div>
       : node.value
     case 'text': return node.value
-    case 'image':
-    case 'imageReference': return node.alt
+    case 'image': {
+      const image = images?.get(imageKey(node.url) ?? '')
+      if (!image) return node.alt || 'Image unavailable'
+      const width = imageHeight * image.width / image.height
+      return <img className="markdown-image" src={image.data} alt={node.alt ?? ''}
+        width={image.width} height={image.height}
+        style={{ width: `min(100%, calc(${width}cqw * var(--slide-scale)))` }}/>
+    }
+    case 'imageReference': return node.alt || 'Image unavailable'
     case 'thematicBreak': return <hr/>
     default: return content
   }
@@ -44,10 +52,14 @@ interface SlideProps {
   cover?: string
   theme?: Theme
   scale?: number
+  images?: SlideImages
 }
 
-export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset], scale = 1 }: SlideProps) {
+export const Slide = memo(function Slide({ slide, index, cover, theme = presets[defaultPreset], scale = 1, images }: SlideProps) {
   const layout = layoutFor(slide, index, Boolean(cover))
+  const imageCount = slideImageSources(slide).length
+  const onlyImages = slide.blocks.every(block => block.type === 'paragraph' && block.children[0]?.type === 'image')
+  const imageHeight = layout.height * (onlyImages ? 1 : .72) / Math.max(1, imageCount)
   const style = {
     backgroundImage: layout.illustrated ? 'url(' + cover + ')' : undefined,
     aspectRatio: page.width + ' / ' + page.height,
@@ -65,6 +77,6 @@ export const Slide = memo(function Slide({ slide, index, cover, theme = presets[
   }
 
   return <div className={'slide ' + (layout.illustrated ? 'cover' : layout.kind)} style={style}>
-    {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block)}</Fragment>)}
+    {slide.blocks.map((block, i) => <Fragment key={i}>{renderBlock(block, images, imageHeight)}</Fragment>)}
   </div>
 })

@@ -21,7 +21,7 @@ function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.
     case 'inlineCode': return [{ text: node.value, options: { ...options, fontFace: mono } }]
     case 'break': return [{ text: '\n', options }]
     case 'image':
-    case 'imageReference': return [{ text: node.alt ?? '', options }]
+    case 'imageReference': return [{ text: node.alt || 'Image unavailable', options }]
     case 'text':
     case 'html':
     case 'code': return [{ text: node.value, options }]
@@ -68,6 +68,7 @@ export interface Box {
   charSpacing: number
   heading: boolean
   code: boolean
+  image?: { data: string, alt: string }
 }
 
 export interface Page {
@@ -97,7 +98,11 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
     const blocks = textBlocks(slide)
     if (blocks.length !== boxes.length) throw new Error('Unexpected slide structure')
     blocks.forEach(({ text, bullet, rule }, j) => {
-      const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code } = boxes[j]
+      const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code, image } = boxes[j]
+      if (image) {
+        out.addImage({ ...image, altText: image.alt, x, y, w, h })
+        return
+      }
       if (rule) {
         rect(x, y, w, Math.max(h, 1 / 72), ink)
         return
@@ -149,7 +154,8 @@ export function measure(strip: HTMLElement): Page[] {
   return withSlideCopies(strip.querySelectorAll('.slide'), copy => {
       const origin = copy.getBoundingClientRect()
       const boxes = Array.from(copy.querySelectorAll('h1,h2,h3,h4,h5,h6,p,pre,hr,.literal,li.outer-marker'), el => {
-        const bounds = el.getBoundingClientRect()
+        const img = el.querySelector<HTMLImageElement>(':scope > .markdown-image')
+        const bounds = (img ?? el).getBoundingClientRect()
         const style = getComputedStyle(el)
         return {
           x: (bounds.x - origin.x) / pixelsPerInch, y: (bounds.y - origin.y) / pixelsPerInch,
@@ -159,6 +165,7 @@ export function measure(strip: HTMLElement): Page[] {
           fontFace: style.fontFamily.split(',')[0].trim().replace(/["']/g, ''),
           charSpacing: (parseFloat(style.letterSpacing) || 0) * points,
           heading: el.matches('h1,h2,h3,h4,h5,h6'), code: el.matches('pre'),
+          image: img ? { data: img.src, alt: img.alt } : undefined,
         }
       })
       const kind = copy.classList.contains('cover') ? 'cover' : copy.classList.contains('title') ? 'title'

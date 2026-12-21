@@ -6,6 +6,7 @@ import { Divider, initialSplit } from './Divider'
 import { ThemeMenu } from './ThemeMenu'
 import { defaultPreset, matchesPreset, presets, type Preset } from './themes'
 import { Slide } from './Slide'
+import { decodeSlideImage, fetchSlideImage, imageKey, localImageName, matchLocalImages, remoteImageUrl, slideImageSources, type SlideImages } from './images'
 import { contentStart, parseSlides, selectionCaret, slideAtCaret } from './slides'
 import desert from './desert.svg?raw'
 import dunes from './dunes.svg?raw'
@@ -55,9 +56,18 @@ function App() {
   const exitPlayback = useRef<HTMLButtonElement>(null)
   const previewButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
+  const [images, setImages] = useState<SlideImages>(new Map())
+  const [loadingImages, setLoadingImages] = useState(false)
+  const [imageMessage, setImageMessage] = useState('')
 
   // Reuse the parsed deck when only the cursor, selected slide or theme changes.
   const slides = useMemo(() => parseSlides(source), [source])
+  const imageSources = useMemo(() => slides.map(slideImageSources), [slides])
+  const sources = imageSources.flat()
+  const hasLocalImages = sources.some(localImageName)
+  const remoteImages = [...new Set(sources.flatMap(source => remoteImageUrl(source) ?? []))]
+    .filter(url => !images.has(url))
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))
 
@@ -67,10 +77,16 @@ function App() {
 
   useLayoutEffect(() => {
     if (!strip.current) return
-    const keys = slides.map((slide, index) => slideFitKey(slide, index, theme.font, Boolean(cover)))
+    const keys = slides.map((slide, index) => {
+      const dimensions = imageSources[index].map(source => {
+        const image = images.get(imageKey(source) ?? '')
+        return image && [image.width, image.height]
+      })
+      return slideFitKey(slide, index, theme.font, Boolean(cover)) + JSON.stringify(dimensions)
+    })
     fitCache.current = measureSlideFits(strip.current, keys, fitCache.current)
     setFits(keys.map(key => fitCache.current.get(key)!))
-  }, [slides, theme, cover])
+  }, [slides, theme, cover, imageSources, images])
 
   // Scroll only the filmstrip, without moving the page or stealing editor focus.
   useEffect(() => {
@@ -179,6 +195,26 @@ function App() {
     }
   }
 
+  async function loadImages<T>(entries: [string, T][], decode: (value: T) => ReturnType<typeof decodeSlideImage>, unmatched = 0) {
+    setLoadingImages(true)
+    setImageMessage('')
+    setDownloadUrl('')
+    const loaded = new Map(images)
+    let failed = 0
+    for (const [key, value] of entries) {
+      try {
+        loaded.set(key, await decode(value))
+      } catch {
+        failed++
+      }
+    }
+    setImages(loaded)
+    const failures = failed ? `Couldn’t load ${failed} ${failed === 1 ? 'image' : 'images'}.` : ''
+    const matches = unmatched ? 'Local image filenames must match a single Markdown path.' : ''
+    setImageMessage([failures, matches].filter(Boolean).join(' '))
+    setLoadingImages(false)
+  }
+
   async function open(file: File) {
     if (!/\.md$/i.test(file.name)) {
       setError('Choose a Markdown (.md) file.')
@@ -189,6 +225,8 @@ function App() {
     try {
       const text = await file.text()
       setSource(text.replace(/\r\n?/g, '\n'))
+      setImages(new Map())
+      setImageMessage('')
       setDownloadUrl('')
       setFilename(file.name)
       setSelection({ slide: 0 })
@@ -213,7 +251,7 @@ function App() {
       }}/>
       <button className="mode" aria-label={dark ? 'Use light mode' : 'Use dark mode'}
         onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/></button>
-      <button className="export" disabled={!slides.length || loading || exporting} onClick={download}>
+      <button className="export" disabled={!slides.length || loading || exporting || loadingImages} onClick={download}>
         <Icon name="download"/>{exporting ? 'Exporting…' : 'Export'}
       </button>
     </header>
@@ -226,8 +264,24 @@ function App() {
             event.target.value = ''
             if (file) void open(file)
           }}/>
-          <button disabled={loading || exporting} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
+          <button disabled={loading || exporting || loadingImages} onClick={() => input.current?.click()}><Icon name="folder"/>Open</button>
         </div>
+        {(hasLocalImages || remoteImages.length > 0 || loadingImages || imageMessage) && <div className="bar image-actions">
+          {hasLocalImages && <>
+            <input ref={imageInput} hidden type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp"
+              onChange={event => {
+                const files = Array.from(event.currentTarget.files ?? [])
+                event.currentTarget.value = ''
+                if (!files.length) return
+                const matched = matchLocalImages(files, sources)
+                void loadImages(matched, decodeSlideImage, files.length - matched.length)
+              }}/>
+            <button disabled={loading || exporting || loadingImages} onClick={() => imageInput.current?.click()}>Add local images</button>
+          </>}
+          {remoteImages.length > 0 && <button disabled={loading || exporting || loadingImages}
+            onClick={() => void loadImages(remoteImages.map(url => [url, url]), fetchSlideImage)}>Load remote images</button>}
+          {(loadingImages || imageMessage) && <p role="status">{loadingImages ? 'Loading images…' : imageMessage}</p>}
+        </div>}
         {downloadUrl && <div role="status">PowerPoint ready.{' '}
           <a ref={fileLink} href={downloadUrl} download={filename.replace(/\.md$/i, '') + '.pptx'}>
             Download .pptx
@@ -262,7 +316,7 @@ function App() {
         <div className="canvas" ref={preview} tabIndex={0} role="group"
           aria-label="Preview, use left and right arrows to change slides"
           onClick={event => event.currentTarget.focus({ preventScroll: true })}>
-          {slides.length ? <div className="paper"><Slide key={current} index={current} cover={cover} theme={theme} slide={slides[current]} scale={fits[current]?.scale}/></div> : 'Start typing to preview your first slide.'}
+          {slides.length ? <div className="paper"><Slide key={current} index={current} cover={cover} theme={theme} slide={slides[current]} scale={fits[current]?.scale} images={images}/></div> : 'Start typing to preview your first slide.'}
         </div>
         <nav ref={strip} aria-label="Slides">
           {slides.map((slide,i) => <button key={i} aria-label={`Slide ${i+1}${fits[i]?.overflows ? ', content overflow' : ''}`} aria-pressed={i===current}
@@ -279,7 +333,7 @@ function App() {
               setSelection({ slide: i })
             }}
             onDoubleClick={() => editSlide(i)}>
-            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale}/>
+            <Slide slide={slide} index={i} cover={cover} theme={theme} scale={fits[i]?.scale} images={images}/>
             <span>{i + 1}{fits[i]?.overflows && <strong className="overflow-badge" aria-hidden="true">!</strong>}</span>
           </button>)}
         </nav>
@@ -295,7 +349,7 @@ function App() {
       <div ref={playbackScreen} className="playback-screen">
         <div className="canvas">
           {slides.length > 0 && <div className="paper"><Slide key={current} index={current}
-            cover={cover} theme={theme} slide={slides[current]} scale={fits[current]?.scale}/></div>}
+            cover={cover} theme={theme} slide={slides[current]} scale={fits[current]?.scale} images={images}/></div>}
         </div>
         <div className="bar">
           <button ref={exitPlayback} autoFocus onClick={stopPlayback}>Exit fullscreen</button>

@@ -1,4 +1,4 @@
-import type { RootContent } from 'mdast'
+import type { Definition, Nodes, PhrasingContent, RootContent } from 'mdast'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
@@ -10,6 +10,73 @@ export interface SlideData {
   blocks: RootContent[]
 }
 
+function imageRows(root: ReturnType<typeof parser.parse>) {
+  const definitions = new Map<string, Definition>()
+  function collect(node: Nodes) {
+    if (node.type === 'definition' && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node)
+    }
+    if ('children' in node) node.children.forEach(collect)
+  }
+  collect(root)
+
+  function split(children: PhrasingContent[]) {
+    const rows: PhrasingContent[][] = []
+    let text: PhrasingContent[] = []
+    function flush() {
+      if (text.length) rows.push(text)
+      text = []
+    }
+    for (let child of children) {
+      if (child.type === 'imageReference') {
+        const definition = definitions.get(child.identifier)
+        if (definition) child = { type: 'image', url: definition.url, alt: child.alt }
+      }
+      const parts = child.type === 'strong' || child.type === 'emphasis' || child.type === 'link' || child.type === 'linkReference'
+        ? split(child.children).map(row => row[0].type === 'image' ? row[0] : { ...child, children: row })
+        : [child]
+      for (const part of parts) {
+        if (part.type === 'image') {
+          flush()
+          rows.push([part])
+        } else {
+          text.push(part)
+        }
+      }
+    }
+    flush()
+    if (rows.length < 2) return rows
+    return rows.flatMap((row, index) => {
+      const trimmed = row.map((node, part) => {
+        if (node.type !== 'text') return node
+        let value = node.value
+        if (index > 0 && part === 0) value = value.trimStart()
+        if (index < rows.length - 1 && part === row.length - 1) value = value.trimEnd()
+        return { ...node, value }
+      }).filter(node => node.type !== 'text' || node.value)
+      return trimmed.length ? [trimmed] : []
+    })
+  }
+
+  function blocks(nodes: RootContent[]): RootContent[] {
+    return nodes.flatMap((node): RootContent[] => {
+      if (node.type === 'definition') return []
+      if (node.type === 'blockquote' || node.type === 'listItem') {
+        return [{ ...node, children: blocks(node.children) as typeof node.children }]
+      }
+      if (node.type === 'list') {
+        return [{ ...node, children: blocks(node.children) as typeof node.children }]
+      }
+      if (node.type !== 'paragraph' && node.type !== 'heading') return [node]
+      if (!node.children.length) return [node]
+      return split(node.children).map(children => children[0].type === 'image'
+        ? { type: 'paragraph', children, position: node.position }
+        : { ...node, children })
+    })
+  }
+  return blocks
+}
+
 // Inspect only top-level blocks. Nested lists, quotes and code own their contents.
 export function parseSlides(source: string): SlideData[] {
   // Remark strips a leading byte order mark, but the textarea still counts it.
@@ -17,8 +84,14 @@ export function parseSlides(source: string): SlideData[] {
   const slides: SlideData[] = []
   let blocks: RootContent[] = []
   let start = 0
+  const root = parser.parse(source)
+  const normalize = imageRows(root)
+  function appendSlide() {
+    const content = normalize(blocks)
+    if (content.length) slides.push({ start, blocks: content })
+  }
 
-  for (const block of parser.parse(source).children) {
+  for (const block of root.children) {
     if (block.type === 'definition') continue
     if (bom && block.position) {
       block.position.start.offset! += bom
@@ -35,7 +108,7 @@ export function parseSlides(source: string): SlideData[] {
         // Markdown treats "text" immediately above --- as a Setext heading.
         // MarkDeck keeps the text as a paragraph and uses the underline as a break.
         if (block.type === 'heading') blocks.push({ type: 'paragraph', children: block.children, position: block.position })
-        if (blocks.length) slides.push({ start, blocks })
+        appendSlide()
         blocks = []
         start = lineStart + line.indexOf('---') + 3
         continue
@@ -43,7 +116,7 @@ export function parseSlides(source: string): SlideData[] {
     }
     blocks.push(block)
   }
-  if (blocks.length) slides.push({ start, blocks })
+  appendSlide()
   return slides
 }
 

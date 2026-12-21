@@ -102,3 +102,15 @@ test('the starter deck preserves JavaScript formatting', () => {
   assert.match(code.value, /\n\nfunction printRoute/)
   assert.match(code.value, /\n    console\.log/)
 })
+
+test('adjacent images get separate rows without a blank paragraph', () => {
+  const [slide] = parseSlides('Before\n![One][one]\n![Two](two.png)\nAfter\n\n[one]: one.png')
+  assert.deepEqual(slide.blocks.map(block => block.children.map(node =>
+    node.type === 'image' ? node.url : node.value)), [['Before'], ['one.png'], ['two.png'], ['After']])
+})
+
+test('an empty heading remains a heading in the slide model', () => {
+  const [slide] = parseSlides('#\n\nText')
+  assert.equal(slide.blocks[0].type, 'heading')
+  assert.equal(slide.blocks[0].depth, 1)
+})

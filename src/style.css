@@ -209,6 +209,9 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
   line-height: 1.25;
 }
 .slide code { font-family: "Andale Mono", Consolas, "Liberation Mono", monospace }
+.slide .markdown-image { display: block; height: auto }
+.image-actions { min-height: 0; flex-wrap: wrap }
+.image-actions p { margin: 0; padding: 0 }
 .slide :is(h1,h2,h3,h4,h5,h6) { margin: 0 0 2cqw; font-size: 1.3em }
 .slide > :is(h1,h2,h3,h4,h5,h6):first-child { display: block; font: 600 var(--heading-size)/1.1 var(--slide-font), sans-serif; letter-spacing: -.3cqw; margin-bottom: var(--heading-gap) }
 .title { box-shadow: none }

@@ -1,0 +1,147 @@
+import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import JSZip from 'jszip'
+
+test('local and opted-in remote images share preview geometry and embed in PowerPoint', async ({ page }) => {
+  await page.goto('/')
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 80
+    canvas.height = 40
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'orange'
+    context.fillRect(0, 0, 80, 40)
+    return canvas.toDataURL().split(',')[1]
+  })
+  const bytes = Buffer.from(png, 'base64')
+  const requests: string[] = []
+  await page.route('https://images.example/**', async route => {
+    const request = route.request()
+    requests.push(request.url())
+    expect(request.headers().referer).toBeUndefined()
+    expect(request.headers().cookie).toBeUndefined()
+    if (request.url().endsWith('redirect')) {
+      await route.fulfill({ status: 302, headers: { location: 'https://images.example/blocked.png', 'access-control-allow-origin': '*' } })
+    } else {
+      await route.fulfill({
+        status: request.url().endsWith('photo.png') ? 200 : 404,
+        contentType: 'image/png',
+        headers: { 'access-control-allow-origin': '*' },
+        body: bytes,
+      })
+    }
+  })
+
+  const deck = [
+    'Before **![Local photo][local]** after',
+    '',
+    '---',
+    '',
+    '![Remote photo](https://images.example/photo.png)',
+    '',
+    '---',
+    '',
+    '![Missing photo](https://images.example/missing.png)',
+    '',
+    '![Redirected photo](https://images.example/redirect)',
+    '',
+    '![Blocked source](http://images.example/blocked.png)',
+    '',
+    '![Missing local](missing.png)',
+    '',
+    '[local]: assets/local%20photo.png',
+  ].join('\n')
+
+  const editor = page.getByRole('textbox', { name: 'Markdown' })
+  await editor.fill(deck)
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
+  await expect(preview).toHaveText('Remote photo')
+  expect(requests).toEqual([])
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'local photo.png', mimeType: 'image/png', buffer: bytes,
+  })
+  await page.getByRole('button', { name: 'Load remote images' }).click()
+  await expect(preview.getByRole('img', { name: 'Remote photo' })).toBeVisible()
+  expect(requests.sort()).toEqual([
+    'https://images.example/missing.png',
+    'https://images.example/photo.png',
+    'https://images.example/redirect',
+  ])
+  await page.getByRole('button', { name: 'Slide 3', exact: true }).click()
+  await expect(preview).toHaveText('Missing photoRedirected photoBlocked sourceMissing local')
+
+  await page.getByRole('button', { name: 'Slide 1', exact: true }).click()
+  const local = preview.getByRole('img', { name: 'Local photo' })
+  const imageData = (await local.getAttribute('src'))!
+  const bounds = (await local.boundingBox())!
+  expect(bounds.width / bounds.height).toBeCloseTo(2, 2)
+  const relativeBounds = await local.evaluate(image => {
+    const slide = image.closest('.slide')!.getBoundingClientRect()
+    const rect = image.getBoundingClientRect()
+    return [(rect.x - slide.x) / slide.width, (rect.y - slide.y) / slide.width,
+      rect.width / slide.width, rect.height / slide.width]
+  })
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  const playback = page.getByRole('dialog', { name: 'Fullscreen slide preview' })
+  const playing = playback.getByRole('img', { name: 'Local photo' })
+  await expect(playing).toHaveAttribute('src', imageData)
+  const playbackBounds = (await playing.boundingBox())!
+  expect(playbackBounds.width / playbackBounds.height).toBeCloseTo(2, 2)
+  await playback.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await expect(playback).toBeHidden()
+  await expect(editor).toHaveValue(deck)
+
+  // Export must succeed from the already loaded image bytes.
+  const requestCount = requests.length
+  await page.route('https://images.example/**', route => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const path = (await (await download).path())!
+  expect(requests).toHaveLength(requestCount)
+  const pptx = await JSZip.loadAsync(await readFile(path))
+  expect(pptx.file(/^ppt\/media\/.+\.png$/)).toHaveLength(2)
+  const first = await pptx.file('ppt/slides/slide1.xml')!.async('string')
+  const second = await pptx.file('ppt/slides/slide2.xml')!.async('string')
+  const third = await pptx.file('ppt/slides/slide3.xml')!.async('string')
+  expect(first).toContain('Before')
+  expect(first).toContain('after')
+  expect(first).toContain('descr="Local photo"')
+  expect(second).toContain('descr="Remote photo"')
+  expect(third).toContain('Missing photo')
+  expect(third).toContain('Blocked source')
+  expect(third).not.toContain('<p:pic>')
+  const picture = first.match(/<p:pic>.*?<\/p:pic>/s)![0]
+  const offset = picture.match(/<a:off x="(\d+)" y="(\d+)"\s*\/>/)!
+  const size = picture.match(/<a:ext cx="(\d+)" cy="(\d+)"\s*\/>/)!
+  for (const [index, value] of [offset[1], offset[2], size[1], size[2]].entries()) {
+    expect(Number(value) / 12192000).toBeCloseTo(relativeBounds[index], 3)
+  }
+})
+
+test('invalid local image bytes keep the fallback visible', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('![Safe fallback](picture.png)')
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'picture.png', mimeType: 'image/png',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'),
+  })
+  await expect(page.getByRole('status')).toHaveText('Couldn’t load 1 image.')
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  await expect(preview).toHaveText('Safe fallback')
+  await expect(preview.getByRole('img')).toHaveCount(0)
+})
+
+test('local references with the same filename stay as distinct fallbacks', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('![One](a/photo.png)\n![Two](b/photo.png)')
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('unused'),
+  })
+  await expect(page.getByRole('status')).toHaveText('Local image filenames must match a single Markdown path.')
+  const preview = page.getByRole('group', { name: 'Preview, use left and right arrows to change slides' })
+  await expect(preview).toHaveText('OneTwo')
+})

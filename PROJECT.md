@@ -16,8 +16,7 @@ No account, backend, database or AI service is required.
    and fenced code. Preserve code indentation and use a monospace font.
 4. Open directly into the Filmstrip editor with light and dark modes.
    Show a live 16:9 preview, cursor tracking, thumbnails and navigation.
-   Fullscreen preview with arrow keys and Escape is planned in
-   [#18](https://github.com/saifilmaknojia/markdeck/issues/18).
+   Preview also supports fullscreen playback with arrow keys and Escape.
 5. A first slide starting with `#` gets a clean title layout. Only the unchanged
    sample uses preset artwork (Executive mountains by default, Minimal dunes
    or Midnight stars). A later slide containing just a level-one heading
@@ -26,6 +25,15 @@ No account, backend, database or AI service is required.
    font, text, background and accent colors and reset to the preset.
 7. Download a .pptx with editable PowerPoint text and lists. Preserve slide
    order, content, styling and layout as closely as font availability allows.
+
+## Markdown images
+
+Standard Markdown image links and references render as image rows. Users
+select local files or explicitly request remote images over HTTPS. MarkDeck
+loads supported raster formats in the browser and uses the same aspect ratio
+and slide layout for previews and embedded PowerPoint pictures. Unavailable
+images render their alt text. See [Add images](README.md#add-images) for
+format, filename, and remote-host requirements.
 
 ## Overflow and limitations
 
@@ -45,7 +53,7 @@ change export. JSZip works around duplicate paragraph settings in PptxGenJS.
 
 The static Vite build in `dist/` deploys to Cloudflare Workers static assets
 using `wrangler.jsonc`; Cloudflare Web Analytics loads on the live site.
-Markdown and deck generation stay local. No draft is recovered on refresh.
+Markdown, local images, and deck generation stay local. No draft is recovered on refresh.
 CI runs unit tests and Chromium browser tests; the latter also builds and
 type-checks. Browser export tests inspect selected PPTX XML, not PowerPoint
 rendering. See the README for the code map and local commands.
@@ -73,5 +81,5 @@ Open the file in PowerPoint and edit a heading to verify editability.
 
 ## Later
 
-Draft recovery, images, tables, charts, drag-and-drop editing and syntax
+Draft recovery, tables, charts, drag-and-drop editing and syntax
 highlighting are deferred. Track priorities in the [future backlog](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Afuture).

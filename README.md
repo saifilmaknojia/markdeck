@@ -4,9 +4,11 @@
 
 MarkDeck is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
-Your content stays in your browser. Refreshing resets the sample deck.
+Markdown, local images, and PowerPoint generation stay in your browser.
+Refreshing resets the sample deck.
 
-Click the preview or a thumbnail and press ← or → to change slides.
+Click the preview canvas or a thumbnail and press ← or → to change slides.
+Click **Preview** for fullscreen playback. Press Escape to return to the editor.
 Double-click a thumbnail or press Shift+Enter on it to edit its Markdown. On desktop, drag the divider
 or focus it and use ← or →. Double-click or press Enter to reset its position.
 
@@ -16,6 +18,23 @@ switch changes the editor only. Code stays monospace. The untouched sample
 opens with Executive mountains. Minimal shows dunes and Midnight shows a
 starry sky. Editing the sample or customizing the preset gives a clean title.
 
+## Add images
+
+- For a local image, write `![Trail map](assets/trail.png)`, click **Add local images**,
+  and choose `trail.png`. The browser requires you to select each file.
+  Use a unique filename for each distinct path in the deck.
+- For a remote image, write `![Trail map](https://example.com/trail.png)` and click
+  **Load remote images**. This contacts the linked hosts, which can see your IP address.
+  MarkDeck sends requests without cookies or a referrer. The host must allow
+  cross-origin access over HTTPS and serve the image directly.
+- PNG, JPEG, GIF, and WebP files up to 10 MB are supported. Animated images use
+  a still frame. MarkDeck fits images to the slide while keeping their proportions
+  and embeds the loaded image bytes in the PowerPoint file. Missing or invalid
+  images use their alt text, or “Image unavailable” if the alt text is empty.
+
+Reference-style Markdown images also work. An image inside a text line gets
+its own row. Add local files again after opening a different Markdown file.
+
 ## Status
 
 The preview and thumbnails support headings, paragraphs, lists, bold, italic
@@ -23,7 +42,7 @@ and fenced code. A line of `---` inside code stays on the same slide.
 Click **Export** to download a 16:9 PowerPoint file. Headings, text, list
 items and code stay editable. Export runs locally. MarkDeck warns before
 exporting content that extends below the slide. Font substitution in
-PowerPoint can change wrapping. Fullscreen preview is planned.
+PowerPoint can change wrapping.
 See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Amvp) for progress.
 
 ## Run locally
@@ -46,14 +65,15 @@ with `npx playwright install chromium` first).
 4. [layout.ts](src/layout.ts) chooses the layout and sizes in slide units.
 5. [Slide.tsx](src/Slide.tsx) renders the blocks for both the preview and
    thumbnails. For example, a `strong` node becomes bold text. Code blocks
-   keep their language tag for future highlighting.
+   keep their language tag for future highlighting. [images.ts](src/images.ts)
+   resolves selected files and approved remote sources into raster images.
 6. [style.css](src/style.css) sets layout, colors and fonts. Slide text
    scales with the width of each preview or thumbnail using `cqw` units.
 7. [ThemeMenu.tsx](src/ThemeMenu.tsx) edits the shared settings from
    [themes.ts](src/themes.ts). Both preview and export use the same colors.
 8. [powerpoint.ts](src/powerpoint.ts) measures a copy of each slide at a
    fixed width so resizing the editor does not change the download. PptxGenJS
-   writes editable text boxes. JSZip removes duplicate paragraph settings
+   writes editable text boxes and embeds the measured images. JSZip removes duplicate paragraph settings
    that PptxGenJS 4.0.1 writes on mixed-format lines.
 
 Try adding a line of `---` inside the last slide's code fence, then move it
