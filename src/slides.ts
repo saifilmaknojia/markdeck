@@ -176,7 +176,7 @@ export function parseSlides(source: string): SlideData[] {
       const line = source.slice(lineStart, end)
       if (/^ {0,3}---[ \t]*$/.test(line)) {
         // Markdown treats "text" immediately above --- as a Setext heading.
-        // MarkDeck keeps the text as a paragraph and uses the underline as a break.
+        // SlideDash keeps the text as a paragraph and uses the underline as a break.
         if (block.type === 'heading') {
           const position = block.position!
           blocks.push({ type: 'paragraph', children: block.children, position: {

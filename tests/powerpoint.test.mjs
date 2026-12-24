@@ -11,7 +11,7 @@ import { overflowingSlides, presentation, pptxFile, textBlocks } from '../src/po
 
 test('preview uses real table cells and safe formatted links', async t => {
   const render = await slideRenderer(t)
-  const [slide] = parseSlides('| Name | Link |\n| :--- | ---: |\n| **MarkDeck** | [*Read*][doc] |\n\n[doc]: https://example.com "Guide"\n\n[Bad](javascript:alert(1))')
+  const [slide] = parseSlides('| Name | Link |\n| :--- | ---: |\n| **SlideDash** | [*Read*][doc] |\n\n[doc]: https://example.com "Guide"\n\n[Bad](javascript:alert(1))')
   const html = render(slide)
   assert.match(html, /<table><thead><tr><th scope="col"/)
   assert.match(html, /<td style="text-align:right"><a href="https:\/\/example.com\/" title="Guide" target="_blank" rel="noopener noreferrer"><em>Read<\/em><\/a>/)
@@ -20,16 +20,18 @@ test('preview uses real table cells and safe formatted links', async t => {
 })
 
 test('tables export as editable native cells with measured dimensions and hyperlinks', async () => {
-  const slides = parseSlides('| Name | Link |\n| :--- | ---: |\n| **MarkDeck** | [*Read*](https://example.com/?x=1&y=2) |')
+  const slides = parseSlides('| Name | Link |\n| :--- | ---: |\n| **SlideDash** | [*Read*](https://example.com/?x=1&y=2) |')
   const pages = [{ kind: 'content', boxes: [{
     x: 1, y: 1, w: 10, h: 1.5, fontSize: 18, lineSpacing: 23.4,
     fontFace: 'Arial', heading: false, code: false,
     table: { rowHeights: [.5, 1], columnWidths: [5, 5], margin: [.05, .1, .05, .1], border: .75 },
   }] }]
   const zip = await JSZip.loadAsync(await (await pptxFile(presentation(slides, pages, ''))).arrayBuffer())
+  const properties = await zip.file('docProps/core.xml').async('string')
   const xml = await zip.file('ppt/slides/slide1.xml').async('string')
   const relationships = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string')
   assert.equal(zip.file(/^ppt\/slides\/slide\d+\.xml$/).length, 1)
+  assert.match(properties, /<dc:creator>SlideDash<\/dc:creator>/)
   assert.match(xml, /<a:tbl>/)
   assert.equal(xml.match(/<a:tc>/g)?.length, 4)
   assert.match(xml, /<a:gridCol w="4572000"\/>/)

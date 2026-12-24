@@ -15,7 +15,9 @@ test('task markers and multi-paragraph footnotes retain content and export succe
   await expect(page.locator('.overflow-warning')).toHaveText('')
   const downloadEvent = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  const zip = await JSZip.loadAsync(await readFile((await (await downloadEvent).path())!))
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toBe('field-notes.pptx')
+  const zip = await JSZip.loadAsync(await readFile((await download.path())!))
   const tasks = await zip.file('ppt/slides/slide1.xml')!.async('string')
   const notes = await zip.file('ppt/slides/slide2.xml')!.async('string')
   for (const marker of ['[x] ', '[ ] Pending', '[X] Uppercase']) expect(tasks).toContain(marker)
@@ -30,7 +32,7 @@ test('tables share measured geometry with editable PowerPoint cells and safe lin
     '## Project resources', '',
     '| Resource | Status | Details |',
     '| :--- | :---: | ---: |',
-    '| [**MarkDeck**][docs] | *Ready* | `editable` |',
+    '| [**SlideDash**][docs] | *Ready* | `editable` |',
     '| Browser preview | Ready | Wraps longer descriptions across lines |',
     '| Missing cell |', '',
     '[docs]: https://example.com/docs?source=deck&mode=read "Read the docs"', '',
@@ -42,7 +44,7 @@ test('tables share measured geometry with editable PowerPoint cells and safe lin
   await expect(table.getByRole('columnheader')).toHaveCount(3)
   await expect(table.getByRole('cell')).toHaveCount(9)
   await expect(preview.getByRole('link')).toHaveCount(2)
-  await expect(preview.getByRole('link', { name: 'MarkDeck' })).toHaveAttribute('rel', 'noopener noreferrer')
+  await expect(preview.getByRole('link', { name: 'SlideDash' })).toHaveAttribute('rel', 'noopener noreferrer')
   await expect(page.locator('nav a')).toHaveCount(0)
   await expect(table.locator('td').nth(1)).toHaveCSS('text-align', 'center')
   await expect(table.locator('td').nth(2)).toHaveCSS('text-align', 'right')
@@ -61,7 +63,7 @@ test('tables share measured geometry with editable PowerPoint cells and safe lin
 
   await page.context().route('https://example.com/**', route => route.fulfill({ body: 'Documentation' }))
   const popupEvent = page.waitForEvent('popup')
-  await preview.getByRole('link', { name: 'MarkDeck' }).click()
+  await preview.getByRole('link', { name: 'SlideDash' }).click()
   const popup = await popupEvent
   await expect(popup).toHaveURL('https://example.com/docs?source=deck&mode=read')
   expect(await popup.evaluate(() => window.opener)).toBeNull()
@@ -70,7 +72,7 @@ test('tables share measured geometry with editable PowerPoint cells and safe lin
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   const playback = page.getByRole('dialog', { name: 'Fullscreen slide preview' })
   await expect(playback.getByRole('table')).toBeVisible()
-  await expect(playback.getByRole('link', { name: 'MarkDeck' })).toBeVisible()
+  await expect(playback.getByRole('link', { name: 'SlideDash' })).toBeVisible()
   await playback.getByRole('button', { name: 'Exit fullscreen' }).click()
 
   const downloadEvent = page.waitForEvent('download')

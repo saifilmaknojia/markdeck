@@ -2,6 +2,16 @@ import { expect, test } from '@playwright/test'
 
 const deck = '# First\n\nAn edit to keep.\n\n---\n\n# Second\n\n---\n\n# Third'
 
+test('shows SlideDash branding and sharing metadata', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('SlideDash')
+  await expect(page.getByRole('banner').getByRole('heading', { name: 'SlideDash' })).toBeVisible()
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/slidedash.svg')
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'SlideDash')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://slidedash.novaloom.workers.dev/')
+  expect((await page.request.get('/slidedash.svg')).ok()).toBe(true)
+})
+
 for (const nativeFullscreen of [true, false]) {
   test(`preview playback with native fullscreen ${nativeFullscreen ? 'available' : 'unavailable'}`, async ({ page }) => {
     if (!nativeFullscreen) {

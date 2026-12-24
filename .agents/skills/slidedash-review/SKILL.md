@@ -1,9 +1,9 @@
 ---
-name: markdeck-review
-description: Independently review a MarkDeck diff for defects, regressions and missing tests before merge.
+name: slidedash-review
+description: Independently review a SlideDash diff for defects, regressions and missing tests before merge.
 ---
 
-# Review a MarkDeck change
+# Review a SlideDash change
 
 Read PROJECT.md and the issue. Inspect the actual diff against the supplied
 base, including pending edits when requested. Trace affected callers and tests.
