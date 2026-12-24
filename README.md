@@ -1,8 +1,8 @@
-# MarkDeck
+# SlideDash
 
 **Write in Markdown. Present beautifully.**
 
-MarkDeck is a browser workspace for turning Markdown into slides. Write, paste
+SlideDash is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
 Markdown, local images, and PowerPoint generation stay in your browser.
 Refreshing resets the sample deck.
@@ -24,7 +24,7 @@ starry sky. Editing the sample or customizing the preset gives a clean title.
 ## Add images
 
 Click **Add image** beside **Open**. Choose a local file or paste a direct HTTPS
-image URL and click **Load and insert**. MarkDeck inserts an editable Markdown
+image URL and click **Load and insert**. SlideDash inserts an editable Markdown
 image link into the selected slide.
 
 - For a local link you typed, such as `![Trail map](assets/trail.png)`, click
@@ -32,10 +32,10 @@ image link into the selected slide.
   filename for each distinct path in the deck.
 - For a remote image link you typed, click **Load linked image** below the editor toolbar.
   Loading a linked image contacts its host, which can see your IP address.
-  MarkDeck sends requests without cookies or a referrer. The host must allow
+  SlideDash sends requests without cookies or a referrer. The host must allow
   cross-origin access over HTTPS and serve the image directly.
 - PNG, JPEG, GIF, and WebP files up to 10 MB and 16 megapixels are supported. Animated images use
-  a still frame. MarkDeck reduces images to at most 1,920 pixels on their longest side,
+  a still frame. SlideDash reduces images to at most 1,920 pixels on their longest side,
   fits them to the slide while keeping their proportions,
   and embeds the loaded image bytes in the PowerPoint file. Missing or invalid
   images use their alt text, or “Image unavailable” if the alt text is empty.
@@ -48,10 +48,10 @@ its own row. Add local files again after opening a different Markdown file.
 The preview and thumbnails support headings, paragraphs, lists, bold, italic
 and fenced code. A line of `---` inside code stays on the same slide.
 Click **Export** to download a 16:9 PowerPoint file. Headings, text, list
-items and code stay editable. Export runs locally. MarkDeck warns before
+items and code stay editable. Export runs locally. SlideDash warns before
 exporting content that extends below the slide. Font substitution in
 PowerPoint can change wrapping.
-See the [MVP issues](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Amvp) for progress.
+See the [MVP issues](https://github.com/saifilmaknojia/slidedash/issues?q=is%3Aissue+label%3Amvp) for progress.
 
 ## Tables and hyperlinks
 
@@ -60,7 +60,7 @@ Use pipe tables with a header and a delimiter row. Colons set column alignment:
 ```markdown
 | Resource | Status | Count |
 | :--- | :---: | ---: |
-| [MarkDeck](https://github.com/saifilmaknojia/markdeck) | **Ready** | 3 |
+| [SlideDash](https://github.com/saifilmaknojia/slidedash) | **Ready** | 3 |
 | Documentation | *Draft* | 1 |
 ```
 
@@ -69,7 +69,7 @@ and links work inside cells. Rows with missing cells are padded; extra cells
 add columns so their content is preserved. Images inside cells display their
 alt text. Tables remain editable PowerPoint tables, with the preview's measured
 column widths and row heights. Crowded tables use the usual slide shrinking
-and overflow warnings; MarkDeck never splits a table across new slides.
+and overflow warnings; SlideDash never splits a table across new slides.
 
 Links such as `[Read more](https://example.com)` and `[Email](mailto:hello@example.com)`
 are underlined and clickable in the preview, fullscreen playback, and PowerPoint.

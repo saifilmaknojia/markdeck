@@ -271,8 +271,8 @@ function App() {
     <header>
       <h1><svg viewBox="0 0 28 24" width="29" aria-hidden="true">
         <rect width="28" height="24" rx="6" fill="#5955dc"/>
-        <path d="M6 17V7l5 6 5-6v10m5-10v10m-3-3 3 3 3-3" fill="none" stroke="white" strokeWidth="2"/>
-      </svg>MarkDeck</h1>
+        <path d="M12 7H8.5a2.5 2.5 0 0 0 0 5H10a2.5 2.5 0 0 1 0 5H6m9-10h2a5 5 0 0 1 0 10h-2V7Z" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>SlideDash</h1>
       <span className="filename" title={filename}>{filename}</span>
       <ThemeMenu theme={theme} disabled={exporting} onChange={next => {
         setDownloadUrl('')

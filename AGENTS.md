@@ -1,4 +1,4 @@
-# Working on MarkDeck
+# Working on SlideDash
 
 Read [PROJECT.md](PROJECT.md) and the relevant issue before changing behavior.
 The user owns product direction and UX. Discuss significant design, architecture
@@ -21,7 +21,7 @@ or dependency changes first. Handle routine implementation decisions directly.
   the UI in a browser when needed, using targeted screenshots and existing tabs.
 - Work solo by default. The main agent handles implementation, testing,
   validation and self-review. Do not spawn subagents or automatically invoke
-  $markdeck-review or $markdeck-validate unless explicitly requested by the user.
+  $slidedash-review or $slidedash-validate unless explicitly requested by the user.
 - When delegation is requested, give each subagent the issue, diff scope and
   acceptance criteria. Run them in parallel when independent. Only the lead
   edits tracked files or GitHub. Divide checks to avoid redundant tests.

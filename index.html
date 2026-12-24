@@ -3,15 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>MarkDeck</title>
-    <link rel="icon" type="image/svg+xml" href="/markdeck.svg" />
+    <title>SlideDash</title>
+    <meta name="description" content="Turn Markdown into polished, editable PowerPoint slides in your browser." />
+    <link rel="canonical" href="https://slidedash.novaloom.workers.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SlideDash" />
+    <meta property="og:description" content="Turn Markdown into polished, editable PowerPoint slides in your browser." />
+    <meta property="og:url" content="https://slidedash.novaloom.workers.dev/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="SlideDash" />
+    <meta name="twitter:description" content="Turn Markdown into polished, editable PowerPoint slides in your browser." />
+    <link rel="icon" type="image/svg+xml" href="/slidedash.svg" />
   </head>
   <body style="margin:0">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <!-- Cloudflare Web Analytics for the live site only. -->
     <script>
-      if (window.location.hostname === 'markdeck.novaloom.workers.dev') {
+      if (['markdeck.novaloom.workers.dev', 'slidedash.novaloom.workers.dev'].includes(window.location.hostname)) {
         const beacon = document.createElement('script')
         beacon.type = 'module'
         beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js'

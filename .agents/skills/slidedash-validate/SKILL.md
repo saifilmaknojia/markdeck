@@ -1,9 +1,9 @@
 ---
-name: markdeck-validate
-description: Test MarkDeck behavior against acceptance criteria, including browser preview and editable PPTX export.
+name: slidedash-validate
+description: Test SlideDash behavior against acceptance criteria, including browser preview and editable PPTX export.
 ---
 
-# Validate MarkDeck behavior
+# Validate SlideDash behavior
 
 Use the issue and PROJECT.md as expected behavior. Run relevant available
 checks and exercise affected flows independently. Keep test downloads in

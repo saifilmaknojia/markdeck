@@ -1,4 +1,4 @@
-# MarkDeck
+# SlideDash
 
 **Write in Markdown. Present beautifully.**
 
@@ -36,7 +36,7 @@ Opening a Markdown file clears attachments, including the bundled sample image.
 
 Standard Markdown image links and references render as image rows. The
 **Add image** button inserts a Markdown link from a selected file or HTTPS URL.
-Users can also type links directly and attach or load their images. MarkDeck
+Users can also type links directly and attach or load their images. SlideDash
 loads supported raster formats in the browser and uses the same aspect ratio
 and slide layout for previews and embedded PowerPoint pictures. Unavailable
 images render their alt text. See [Add images](README.md#add-images) for
@@ -104,4 +104,4 @@ Open the file in PowerPoint and edit a heading to verify editability.
 ## Later
 
 Draft recovery, charts, drag-and-drop editing and syntax
-highlighting are deferred. Track priorities in the [future backlog](https://github.com/saifilmaknojia/markdeck/issues?q=is%3Aissue+label%3Afuture).
+highlighting are deferred. Track priorities in the [future backlog](https://github.com/saifilmaknojia/slidedash/issues?q=is%3Aissue+label%3Afuture).

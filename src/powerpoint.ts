@@ -89,7 +89,7 @@ export interface Page {
 export function presentation(slides: SlideData[], pages: Page[], cover: string, theme: Theme = presets[defaultPreset]) {
   const deck = new PptxGenJS()
   deck.layout = 'LAYOUT_WIDE'
-  deck.author = 'MarkDeck'
+  deck.author = 'SlideDash'
   const ink = theme.text.slice(1)
   const paper = theme.background.slice(1)
   const accent = theme.accent.slice(1)
