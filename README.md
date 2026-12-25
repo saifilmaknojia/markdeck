@@ -47,6 +47,9 @@ its own row. Add local files again after opening a different Markdown file.
 
 The preview and thumbnails support headings, paragraphs, lists, bold, italic
 and fenced code. A line of `---` inside code stays on the same slide.
+Add a language after the opening fence (for example, ` ```js ` or ` ```python `)
+to color supported languages in the preview and PowerPoint. Unknown or omitted
+languages remain plain text; code is never executed.
 Click **Export** to download a 16:9 PowerPoint file. Headings, text, list
 items and code stay editable. Export runs locally. SlideDash warns before
 exporting content that extends below the slide. Font substitution in

@@ -6,6 +6,7 @@ import PptxGenJS from 'pptxgenjs'
 import type { Nodes, Table } from 'mdast'
 import type { SlideData } from './slides'
 import { safeLink } from './links.ts'
+import { highlightedCode } from './highlight.ts'
 
 // Measure the same 16:9 layout at 1280×720 CSS pixels, independent of pane size.
 // PowerPoint positions are inches and font sizes are points.
@@ -15,7 +16,7 @@ const mono = 'Consolas'
 const width = measurementWidth / pixelsPerInch
 const height = measurementHeight / pixelsPerInch
 
-function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.TextProps[] {
+function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}, theme: Theme = presets[defaultPreset]): PptxGenJS.TextProps[] {
   switch (node.type) {
     case 'strong': return node.children.flatMap(child => runs(child, { ...options, bold: true }))
     case 'emphasis': return node.children.flatMap(child => runs(child, { ...options, italic: true }))
@@ -31,13 +32,16 @@ function runs(node: Nodes, options: PptxGenJS.TextPropsOptions = {}): PptxGenJS.
     case 'imageReference': return [{ text: node.alt || 'Image unavailable', options }]
     case 'text':
     case 'html':
-    case 'code': return [{ text: node.value, options }]
+      return [{ text: node.value, options }]
+    case 'code': return highlightedCode(node.value, node.lang, theme).map(run => ({
+      text: run.text, options: { ...options, ...(run.color ? { color: run.color.slice(1) } : {}) },
+    }))
     default: return 'children' in node ? node.children.flatMap(child => runs(child, options)) : []
   }
 }
 
 // Match rendered blocks in document order. A nested list owns its own numbering.
-export function textBlocks(slide: SlideData) {
+export function textBlocks(slide: SlideData, theme: Theme = presets[defaultPreset]) {
   const blocks: { text: PptxGenJS.TextProps[], table?: Table, rule?: boolean, bullet?: { type?: 'number', numberStartAt?: number } }[] = []
   function visit(node: Nodes) {
     if (node.type === 'list') {
@@ -59,7 +63,7 @@ export function textBlocks(slide: SlideData) {
     } else if (node.type === 'thematicBreak') {
       blocks.push({ text: [], rule: true })
     } else if (node.type !== 'definition') {
-      blocks.push({ text: runs(node) })
+      blocks.push({ text: runs(node, {}, theme) })
     }
   }
   slide.blocks.forEach(visit)
@@ -105,7 +109,7 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
     } else if (kind === 'content') rect(0, 0, width / 100, height, accent)
     else if (kind === 'title') rect(boxes[0].x, boxes[0].y - width * .048, width * .09, width * .008, accent)
 
-    const blocks = textBlocks(slide)
+    const blocks = textBlocks(slide, theme)
     if (blocks.length !== boxes.length) throw new Error('Unexpected slide structure')
     blocks.forEach(({ text, bullet, rule, table }, j) => {
       const { x, y, w, h, fontSize, lineSpacing, fontFace, charSpacing, heading, code, image } = boxes[j]
@@ -147,7 +151,7 @@ export function presentation(slides: SlideData[], pages: Page[], cover: string, 
       const indent = bullet ? fontSize * 1.5 : 0
       // A wrapped line within a list item is a continuation, not a new bullet.
       const coloredText = text.map(run => ({ ...run, options: { color: code || section ? paper : ink, ...run.options } }))
-      const content: PptxGenJS.TextProps[] = bullet ? coloredText.flatMap(run => (run.text ?? '').split('\n').map((part, index) => ({
+      const content: PptxGenJS.TextProps[] = bullet || code ? coloredText.flatMap(run => (run.text ?? '').split('\n').map((part, index) => ({
         text: part, options: { ...run.options, softBreakBefore: index > 0 },
       }))) : coloredText
       if (literal) content.unshift({ text: start + '. ', options: {} })

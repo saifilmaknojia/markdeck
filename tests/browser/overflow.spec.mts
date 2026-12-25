@@ -39,7 +39,7 @@ test('long bullets shrink and overflowing code exports at the preview size after
   expect(slide1).toContain(`sz="${expectedSize(scale)}"`)
   expect(slide1).toContain('Pack water.')
   expect(slide2).toContain(`sz="${expectedSize(.8, .76)}"`)
-  expect(slide2).toContain('const row33')
+  expect(Array.from(slide2.matchAll(/<a:t>(.*?)<\/a:t>/gs), match => match[1]).join('')).toContain('const row33')
   expect(slide1 + slide2).not.toContain('<a:normAutofit')
 })
 
