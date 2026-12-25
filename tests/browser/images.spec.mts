@@ -299,5 +299,5 @@ test('Add image inserts before an unfinished code fence and exports a picture', 
   const pptx = await JSZip.loadAsync(await readFile((await (await download).path())!))
   const slide = await pptx.file('ppt/slides/slide1.xml')!.async('string')
   expect(slide).toContain('descr="Diagram"')
-  expect(slide).toContain('const x = 1')
+  expect(Array.from(slide.matchAll(/<a:t>(.*?)<\/a:t>/gs), match => match[1]).join('')).toContain('const x = 1')
 })
