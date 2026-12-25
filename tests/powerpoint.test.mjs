@@ -33,7 +33,7 @@ test('preview and editable code runs use matching theme-aware colors', async t =
     const text = textBlocks(slide, theme)[0].text
     assert.equal(text.map(run => run.text).join(''), source)
     assert.match(html, /&lt;script&gt;/)
-    assert.doesNotMatch(html, /<script>/)
+    assert.doesNotMatch(html, /<script>/i)
     for (const run of runs.filter(run => run.color)) {
       assert.ok(html.includes('color:' + run.color))
       assert.ok(text.some(item => item.text === run.text && item.options.color === run.color.slice(1)))
