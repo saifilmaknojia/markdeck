@@ -252,3 +252,41 @@ test('text edits reuse saved image bytes across refresh', async ({ page }) => {
   await page.reload()
   await expect(editor(page)).toHaveValue('# After')
 })
+
+for (const malformed of ['{', '{"version":999}']) {
+  test(`invalid checkpoint does not disable writable storage: ${malformed}`, async ({ page }) => {
+    await page.addInitScript(raw => {
+      if (!sessionStorage.getItem('slidedash:tab-draft')) sessionStorage.setItem('slidedash:tab-draft', raw)
+    }, malformed)
+    await page.goto('/')
+    await editor(page).fill('# Replaced invalid checkpoint')
+    await saved(page)
+    await page.reload()
+    await expect(editor(page)).toHaveValue('# Replaced invalid checkpoint')
+  })
+}
+
+test('temporary image recovery failure preserves the snapshot through text edits', async ({ page }) => {
+  await page.goto('/')
+  await editor(page).fill('# Saved images\n\n![Retained](retained.png)')
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'retained.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await saved(page)
+  const version = await page.evaluate(() => JSON.parse(sessionStorage.getItem('slidedash:tab-draft')!).imageVersion)
+  await page.evaluate(() => sessionStorage.setItem('fail-image-recovery-once', 'true'))
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('fail-image-recovery-once')) {
+      sessionStorage.removeItem('fail-image-recovery-once')
+      indexedDB.open = () => { throw new DOMException('Temporarily unavailable', 'SecurityError') }
+    }
+  })
+  await page.reload()
+  await expect(page.getByText(/Some images could not be restored/)).toBeVisible()
+  const edited = '# Latest text\n\n![Retained](retained.png)'
+  await editor(page).fill(edited)
+  await expect(page.getByText(/Draft not saved\. Browser storage/)).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('slidedash:tab-draft')!).imageVersion)).toBe(version)
+  await page.reload()
+  await expect(editor(page)).toHaveValue(edited)
+  await expect(preview(page).getByRole('img', { name: 'Retained' })).toBeVisible()
+})

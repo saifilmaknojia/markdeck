@@ -75,14 +75,20 @@ export class DraftSession {
 
   save(content: DraftContent, images: SlideImages): Promise<void> {
     if (!this.available || !this.active) return Promise.reject(new Error('Draft recovery unavailable'))
-    let imageVersion = this.imageVersions.get(images)
+    const recovered = this.recovered
+    const incomplete = !!recovered && !recovered.imagesStored && images === recovered.images
+    let imageVersion = incomplete ? recovered.imageVersion : this.imageVersions.get(images)
     if (!imageVersion) { imageVersion = newId(); this.imageVersions.set(images, imageVersion) }
     // sessionStorage is synchronous and tab-local, including after duplication.
     // A refresh cannot expose this tab to another tab's text or attachment set.
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ ...content, version: 1, imageVersion, hasImages: images.size > 0 })) }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ ...content, version: 1, imageVersion, hasImages: incomplete || images.size > 0 })) }
     catch (error) { return Promise.reject(error) }
     this.pending = this.pending.catch(() => {}).then(async () => {
-      if (!this.active || this.savedImages === images) return
+      if (!this.active) return
+      // Keep the original cache reference until attachments are explicitly
+      // changed. A transient read failure must not turn into permanent loss.
+      if (incomplete) throw new Error('Image recovery incomplete')
+      if (this.savedImages === images) return
       if (!images.size) { this.savedImages = images; return }
       if (!this.db) throw new Error('Image storage unavailable')
       const tx = this.db.transaction('images', 'readwrite')
@@ -109,13 +115,17 @@ export class DraftSession {
 export async function startDraft(): Promise<DraftSession> {
   let saved: DraftRecord | undefined
   let available = true
+  let raw: string | null = null
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null')
-    if (record(value)) saved = value
+    raw = sessionStorage.getItem(draftKey)
     // Verify writes as well as reads before advertising autosave.
     sessionStorage.setItem(draftKey + ':probe', '')
     sessionStorage.removeItem(draftKey + ':probe')
   } catch { available = false }
+  try {
+    const value: unknown = JSON.parse(raw ?? 'null')
+    if (record(value)) saved = value
+  } catch { /* Invalid saved JSON must not disable otherwise writable storage. */ }
   if (!available && !saved) return new DraftSession(false)
   let db: IDBDatabase | undefined
   try { db = await database() } catch { /* Text recovery still works. Image saves report failure. */ }
