@@ -339,3 +339,63 @@ test('the editor mounts and recovers on an actual non-localhost HTTP origin', as
   await page.reload()
   await expect(editor(page)).toHaveValue('# HTTP origin draft')
 })
+
+test('current-draft discard resets even when an awaited save changes its ID', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  await page.goto('/')
+  await editor(page).fill('# Pending discard')
+  await saved(page)
+  await page.getByRole('button', { name: 'Drafts', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Drafts in this browser' })
+  await expect(dialog.getByRole('listitem')).toHaveCount(1)
+  const id = await page.evaluate(() => sessionStorage.getItem('slidedash:current-draft'))
+  await page.evaluate(id => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('slidedash-drafts', 1)
+    open.onsuccess = () => {
+      const tx = open.result.transaction(['drafts', 'images'], 'readwrite')
+      tx.objectStore('drafts').put({ id: 'ownership:' + id, deleted: true })
+      tx.objectStore('drafts').delete(id!)
+      tx.objectStore('images').delete(id!)
+      tx.oncomplete = () => { open.result.close(); resolve() }
+      tx.onerror = () => reject(tx.error)
+    }
+  }), id)
+  // Hold the save's ownership result. The lease probe itself can still run.
+  await page.evaluate(id => {
+    const state = window as unknown as { saveGateReady?: boolean, releaseSave?: () => void }
+    const get = IDBObjectStore.prototype.get
+    let held = false
+    IDBObjectStore.prototype.get = function (key) {
+      const result = get.call(this, key)
+      if (held || this.name !== 'drafts' || key !== 'ownership:' + id || !this.transaction.objectStoreNames.contains('images')) return result
+      held = true
+      return new Proxy(result, {
+        get: (target, property) => Reflect.get(target, property, target),
+        set(target, property, value) {
+          if (property === 'onsuccess') {
+            target.onsuccess = () => {
+              state.saveGateReady = true
+              state.releaseSave = () => (value as () => void)()
+            }
+            return true
+          }
+          return Reflect.set(target, property, value, target)
+        },
+      })
+    }
+    window.dispatchEvent(new Event('focus'))
+  }, id)
+  await page.waitForFunction(() => (window as unknown as { saveGateReady?: boolean }).saveGateReady)
+  page.on('dialog', d => d.accept())
+  await dialog.getByRole('button', { name: 'Discard current draft', exact: true }).click()
+  await page.evaluate(() => (window as unknown as { releaseSave: () => void }).releaseSave())
+  await expect(dialog).toBeHidden()
+  await expect(editor(page)).toHaveValue(/^# Field notes/)
+  await page.getByRole('button', { name: 'Drafts', exact: true }).click()
+  await expect(dialog.getByRole('listitem')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await editor(page).fill('# Editing after discard')
+  await saved(page)
+  await page.reload()
+  await expect(editor(page)).toHaveValue('# Editing after discard')
+})

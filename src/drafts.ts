@@ -273,8 +273,15 @@ export class DraftSession {
   }
   async discard(id: string) {
     if (!this.db) throw new Error('Draft recovery unavailable')
+    const current = id === this.id
     let release: (() => void) | undefined
-    if (id === this.id) { await this.flush().catch(() => {}); this.deleting = true }
+    if (current) {
+      await this.flush().catch(() => {})
+      // The queued save may have forked after losing ownership. Discard the
+      // resulting current draft, not the ID captured before the flush.
+      id = this.id
+      this.deleting = true
+    }
     else {
       release = await lock(id)
       if (!release && navigator.locks) throw new Error('This draft is open in another tab. Close that tab before discarding it.')
@@ -283,7 +290,7 @@ export class DraftSession {
       const tx = this.db.transaction(['drafts', 'images'], 'readwrite')
       const done = complete(tx)
       void done.catch(() => {})
-      if (!release && id !== this.id) {
+      if (!release && !current) {
         const owner = await request(tx.objectStore('drafts').get(ownerKey(id)))
         if (owner?.token && owner.until > Date.now()) {
           await done

@@ -138,13 +138,14 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
   }
 
   async function discardDraft(id: string) {
-    if (!window.confirm(id === session.id ? 'Discard this draft and return to the sample deck?' : 'Permanently discard this saved draft?')) return
+    const resetCurrent = id === session.id
+    if (!window.confirm(resetCurrent ? 'Discard this draft and return to the sample deck?' : 'Permanently discard this saved draft?')) return
     setDraftBusy(true)
     setLoading(true)
     setDraftError('')
     try {
       await session.discard(id)
-      if (id === session.id) {
+      if (resetCurrent) {
         const next = await startDraft(null)
         draftsDialog.current?.close()
         session.release()
