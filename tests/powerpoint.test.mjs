@@ -8,6 +8,49 @@ import JSZip from 'jszip'
 import { presets, matchesPreset } from '../src/themes.ts'
 import { parseSlides } from '../src/slides.ts'
 import { overflowingSlides, presentation, pptxFile, textBlocks } from '../src/powerpoint.ts'
+import { highlightedCode } from '../src/highlight.ts'
+
+test('fenced code highlighting preserves text, aliases and plain-text fallback', () => {
+  const source = 'const route = "<script>";\n  // next\n  return 42'
+  for (const language of ['js', 'javascript', 'JS']) {
+    const runs = highlightedCode(source, language, presets.Executive)
+    assert.equal(runs.map(run => run.text).join(''), source)
+    assert.ok(runs.some(run => run.color))
+    assert.deepEqual(runs, highlightedCode(source, 'javascript', presets.Executive))
+  }
+  for (const language of [null, 'unknown', 'text']) {
+    assert.deepEqual(highlightedCode(source, language, presets.Executive), [{ text: source, color: undefined }])
+  }
+})
+
+test('preview and editable code runs use matching theme-aware colors', async t => {
+  const render = await slideRenderer(t)
+  const source = 'const message = "<script>";\n  // comment\n\n  return 42'
+  const [slide] = parseSlides('```js\n' + source + '\n```')
+  for (const theme of [presets.Executive, presets.Midnight, { ...presets.Minimal, text: '#555555', background: '#ffffff' }]) {
+    const runs = highlightedCode(source, 'js', theme)
+    const html = render(slide, theme)
+    const text = textBlocks(slide, theme)[0].text
+    assert.equal(text.map(run => run.text).join(''), source)
+    assert.match(html, /&lt;script&gt;/)
+    assert.doesNotMatch(html, /<script>/i)
+    for (const run of runs.filter(run => run.color)) {
+      assert.ok(html.includes('color:' + run.color))
+      assert.ok(text.some(item => item.text === run.text && item.options.color === run.color.slice(1)))
+    }
+    const [xml] = await exportSlides('```js\n' + source + '\n```', theme)
+    assert.match(xml, /name="Code"/)
+    assert.match(xml, /&lt;script&gt;/)
+    const body = xml.match(/<p:txBody>.*?<\/p:txBody>/s)[0]
+    const exported = Array.from(body.matchAll(/<a:t>(.*?)<\/a:t>|<a:br\/>/gs), match =>
+      match[0] === '<a:br/>' ? '\n' : match[1]
+        .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')).join('')
+    assert.equal(exported, source)
+    for (const color of new Set(runs.flatMap(run => run.color ? [run.color.slice(1)] : []))) {
+      assert.ok(xml.includes(`val="${color.toUpperCase()}"`), color)
+    }
+  }
+})
 
 test('preview uses real table cells and safe formatted links', async t => {
   const render = await slideRenderer(t)
@@ -72,7 +115,7 @@ async function exportSlides(source, theme) {
       x: 1, y: i + 1, w: 10, h: 1, fontSize: 20, lineSpacing: 24,
       fontFace: theme?.font ?? (slide.blocks[i]?.type === 'heading' ? 'Georgia' : 'Arial'),
       charSpacing: slide.blocks[i]?.type === 'heading' ? -2.88 : 0,
-      heading: i === 0, code: slide.blocks[i]?.type === 'code',
+      heading: slide.blocks[i]?.type === 'heading', code: slide.blocks[i]?.type === 'code',
     })),
   }))
   const file = await pptxFile(presentation(slides, pages, '', theme))
@@ -91,6 +134,21 @@ test('numbered items preserve emphasis, numbering and continuation lines', async
   assert.match(xml, /<a:br\/>/)
   for (const para of xml.match(/<a:p>.*?<\/a:p>/gs)) {
     assert.equal(para.match(/<a:pPr/g)?.length, 1)
+  }
+})
+
+test('blank code lines preserve text without duplicate paragraph properties', async () => {
+  for (const language of ['', 'js']) {
+    for (const source of ['\nfirst', '\n\nfirst', 'first\n\nsecond', 'first\n\n\nsecond']) {
+      const [xml] = await exportSlides('```' + language + '\n' + source + '\n```')
+      const shape = xml.match(/<p:sp>(?:(?!<\/p:sp>).)*name="Code".*?<\/p:sp>/s)[0]
+      const paragraphs = shape.match(/<a:p>.*?<\/a:p>/gs)
+      assert.equal(paragraphs.length, 1)
+      assert.equal(paragraphs[0].match(/<a:pPr\b/g)?.length, 1)
+      const text = Array.from(paragraphs[0].matchAll(/<a:t>(.*?)<\/a:t>|<a:br\/>/gs), match =>
+        match[0] === '<a:br/>' ? '\n' : match[1]).join('')
+      assert.equal(text, source)
+    }
   }
 })
 

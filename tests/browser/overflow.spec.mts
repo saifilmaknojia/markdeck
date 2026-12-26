@@ -7,6 +7,31 @@ const code = Array.from({ length: 34 }, (_, i) =>
   'const row' + i + ' = "' + 'desert route '.repeat(25) + '";').join('\n')
 const deck = '## Route\n' + bullets + '\n\n---\n\n## Logs\n```js\n' + code + '\n```'
 
+test('highlighted code matches the preview and remains editable in PowerPoint', async ({ page }) => {
+  const source = 'const route = "desert";\n  // next\n\n  return 42'
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Markdown' }).fill('## Code\n\n```js\n' + source + '\n```')
+  const preview = page.getByRole('group', { name: /Preview, use/ }).locator('pre code')
+  await expect(preview).toHaveText(source)
+  const color = await preview.locator('span').first().evaluate(el => (el as HTMLElement).style.color)
+  expect(color).not.toBe('')
+  await expect(page.getByRole('button', { name: 'Slide 1', exact: true }).locator('pre code span').first()).toHaveCSS('color', color)
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const path = await (await download).path()
+  if (!path) throw new Error('No PowerPoint file downloaded')
+  const zip = await JSZip.loadAsync(await readFile(path))
+  const xml = await zip.file('ppt/slides/slide1.xml')!.async('string')
+  const body = xml.match(/<p:sp>[^]*?name="Code"[^]*?<p:txBody>(.*?)<\/p:txBody>/)?.[1]
+  if (!body) throw new Error('Missing editable code text')
+  const exported = Array.from(body.matchAll(/<a:t>(.*?)<\/a:t>|<a:br\/>/gs), match =>
+    match[0] === '<a:br/>' ? '\n' : match[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')).join('')
+  expect(exported).toBe(source)
+  const rgb = color.match(/\d+/g)!.map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase()
+  expect(body).toContain(`val="${rgb}"`)
+})
+
 test('long bullets shrink and overflowing code exports at the preview size after a warning', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Markdown' }).fill(deck)
@@ -39,7 +64,7 @@ test('long bullets shrink and overflowing code exports at the preview size after
   expect(slide1).toContain(`sz="${expectedSize(scale)}"`)
   expect(slide1).toContain('Pack water.')
   expect(slide2).toContain(`sz="${expectedSize(.8, .76)}"`)
-  expect(slide2).toContain('const row33')
+  expect(Array.from(slide2.matchAll(/<a:t>(.*?)<\/a:t>/gs), match => match[1]).join('')).toContain('const row33')
   expect(slide1 + slide2).not.toContain('<a:normAutofit')
 })
 

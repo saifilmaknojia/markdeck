@@ -6,12 +6,13 @@ import type { SlideData } from './slides'
 import { layoutFor, page, rowGap } from './layout'
 import { imageKey, slideImageSources, type SlideImages } from './images'
 import { safeLink } from './links'
+import { highlightedCode } from './highlight'
 
 // Render children recursively so a list item can contain a paragraph with bold text.
 function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: number,
-  parent: Nodes['type'] = 'root', leadingHeading = false, interactive = true): ReactNode {
+  parent: Nodes['type'] = 'root', leadingHeading = false, interactive = true, theme: Theme = presets[defaultPreset]): ReactNode {
   const content = 'children' in node && node.type !== 'table'
-    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type, false, interactive)}</Fragment>)
+    ? node.children.map((child, i) => <Fragment key={i}>{renderBlock(child, images, imageHeight, node.type, false, interactive, theme)}</Fragment>)
     : null
 
   switch (node.type) {
@@ -30,16 +31,17 @@ function renderBlock(node: Nodes, images: SlideImages | undefined, imageHeight: 
     }
     case 'table': return <table><thead><tr>{node.children[0].children.map((cell, i) =>
       <th key={i} scope="col" style={{ textAlign: node.align?.[i] ?? 'left' }}>
-        {cell.children.map((child, j) => <Fragment key={j}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive)}</Fragment>)}
+        {cell.children.map((child, j) => <Fragment key={j}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive, theme)}</Fragment>)}
       </th>)}</tr></thead><tbody>{node.children.slice(1).map((row, i) =>
       <tr key={i}>{row.children.map((cell, j) => <td key={j} style={{ textAlign: node.align?.[j] ?? 'left' }}>
-        {cell.children.map((child, k) => <Fragment key={k}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive)}</Fragment>)}
+        {cell.children.map((child, k) => <Fragment key={k}>{renderBlock(child, images, imageHeight, 'tableCell', false, interactive, theme)}</Fragment>)}
       </td>)}</tr>)}</tbody></table>
     case 'list': return node.ordered
       ? <ol start={node.start ?? 1}>{content}</ol>
       : <ul>{content}</ul>
     case 'listItem': return <li className={needsMarker(node) ? 'outer-marker' : undefined}>{content}</li>
-    case 'code': return <pre><code>{node.value}</code></pre>
+    case 'code': return <pre><code>{highlightedCode(node.value, node.lang, theme).map((run, i) =>
+      run.color ? <span key={i} style={{ color: run.color }}>{run.text}</span> : run.text)}</code></pre>
     case 'inlineCode': return <code>{node.value}</code>
     case 'break': return <br/>
     // Keep user-supplied HTML inert and never fetch remote media.
@@ -99,7 +101,7 @@ export const Slide = memo(function Slide({ slide, index, cover, theme = presets[
 
   return <div className={'slide ' + (layout.illustrated ? 'cover' : layout.kind)} style={style}>
     {slide.blocks.map((block, i) => <Fragment key={i}>
-      {renderBlock(block, images, imageHeight, 'root', slide.leadingHeading?.blockIndices.includes(i), interactive)}
+      {renderBlock(block, images, imageHeight, 'root', slide.leadingHeading?.blockIndices.includes(i), interactive, theme)}
     </Fragment>)}
   </div>
 })

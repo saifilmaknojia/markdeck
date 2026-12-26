@@ -13,6 +13,7 @@
   "dependencies": {
     "image-size": "^2.4.0",
     "jszip": "^3.10.2",
+    "lowlight": "^3.3.0",
     "mdast-util-gfm-autolink-literal": "^2.1.2",
     "mdast-util-gfm-table": "^2.0.1",
     "micromark-extension-gfm-autolink-literal": "^2.1.0",

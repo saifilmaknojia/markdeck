@@ -14,6 +14,8 @@ No account, backend, database or AI service is required.
    fenced code blocks.
 3. Support headings, paragraphs, bulleted and numbered lists, bold, italic
    and fenced code. Preserve code indentation and use a monospace font.
+   Recognized fence languages get matching syntax colors in preview and export;
+   unknown and untagged code stays plain.
 4. Open directly into the Filmstrip editor with light and dark modes.
    Show a live 16:9 preview, cursor tracking, thumbnails and navigation.
    Preview also supports fullscreen playback with arrow keys and Escape.
@@ -103,5 +105,5 @@ Open the file in PowerPoint and edit a heading to verify editability.
 
 ## Later
 
-Draft recovery, charts, drag-and-drop editing and syntax
-highlighting are deferred. Track priorities in the [future backlog](https://github.com/saifilmaknojia/slidedash/issues?q=is%3Aissue+label%3Afuture).
+Draft recovery, charts and drag-and-drop editing are deferred. Track priorities
+in the [future backlog](https://github.com/saifilmaknojia/slidedash/issues?q=is%3Aissue+label%3Afuture).
