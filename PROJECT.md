@@ -36,6 +36,24 @@ external requests alongside tables, hyperlinks, section layouts, nested lists,
 inline and fenced code, emphasis, hard line breaks, and a horizontal rule.
 Opening a Markdown file clears attachments, including the bundled sample image.
 
+## Draft recovery
+
+Independent drafts use IndexedDB for Markdown, theme/preset, filename, selected
+slide, editor mode and loaded raster images. A per-tab sessionStorage pointer
+allows automatic recovery on refresh; a small localStorage metadata checkpoint
+protects the latest text before an asynchronous save finishes. Image bytes are
+written only when attachments change, atomically with their draft metadata.
+Checkpoint recovery never pairs a new import with an older image attachment set.
+
+Web Locks prevent concurrent writers. Duplicated tabs and opening an active
+draft create independent copies. If locks are unavailable, recovery always uses
+a copy. The Drafts dialog lists recent local drafts and supports recovery and
+confirmed discard. Other tabs cannot discard a draft with an active owner.
+Import replaces only the current draft; discard returns it to the sample.
+The untouched sample is not saved automatically. Storage failures are visible
+without blocking editing. Browser data clearing removes drafts; there is no
+cross-device sync. Loaded remote images recover without network requests.
+
 Standard Markdown image links and references render as image rows. The
 **Add image** button inserts a Markdown link from a selected file or HTTPS URL.
 Users can also type links directly and attach or load their images. SlideDash
@@ -77,7 +95,7 @@ change export. JSZip works around duplicate paragraph settings in PptxGenJS.
 
 The static Vite build in `dist/` deploys to Cloudflare Workers static assets
 using `wrangler.jsonc`; Cloudflare Web Analytics loads on the live site.
-Markdown, local images, and deck generation stay local. No draft is recovered on refresh.
+Markdown, images, draft storage, and deck generation stay local.
 CI runs unit tests and Chromium browser tests; the latter also builds and
 type-checks. Browser export tests inspect selected PPTX XML, not PowerPoint
 rendering. See the README for the code map and local commands.
@@ -105,5 +123,5 @@ Open the file in PowerPoint and edit a heading to verify editability.
 
 ## Later
 
-Draft recovery, charts and drag-and-drop editing are deferred. Track priorities
+Charts and drag-and-drop editing are deferred. Track priorities
 in the [future backlog](https://github.com/saifilmaknojia/slidedash/issues?q=is%3Aissue+label%3Afuture).

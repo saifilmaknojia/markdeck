@@ -5,10 +5,12 @@ interface Props {
   theme: Theme
   onChange: (theme: Theme) => void
   disabled: boolean
+  initialPreset?: Preset
+  onPresetChange?: (preset: Preset) => void
 }
 
-export function ThemeMenu({ theme, onChange, disabled }: Props) {
-  const [selected, setSelected] = useState<Preset>(defaultPreset)
+export function ThemeMenu({ theme, onChange, disabled, initialPreset = defaultPreset, onPresetChange }: Props) {
+  const [selected, setSelected] = useState<Preset>(initialPreset)
   const colors = ['accent', 'text', 'background'] as const
 
   return <>
@@ -23,6 +25,7 @@ export function ThemeMenu({ theme, onChange, disabled }: Props) {
           {Object.entries(presets).map(([name, preset]) =>
             <button key={name} aria-pressed={name === selected} onClick={() => {
               setSelected(name as Preset)
+              onPresetChange?.(name as Preset)
               onChange(preset)
             }}>
               <span style={{ color: preset.text, background: preset.background,

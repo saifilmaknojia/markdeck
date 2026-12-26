@@ -13,6 +13,7 @@ import dunes from './dunes.svg?raw'
 import night from './night.svg?raw'
 import sample from './sample.md?raw'
 import sampleLandscape from './sample-landscape.png?inline'
+import { startDraft, type DraftRecord, type DraftSession } from './drafts'
 
 const artwork: Record<Preset, string> = { Minimal: dunes, Executive: desert, Midnight: night }
 const presetNames = Object.keys(artwork) as Preset[]
@@ -36,14 +37,16 @@ function Icon({ name }: { name: keyof typeof icons }) {
   </svg>
 }
 
-function App() {
-  const [theme, setTheme] = useState(presets[defaultPreset])
+function App({ session, replaceSession }: { session: DraftSession, replaceSession: (session: DraftSession) => void }) {
+  const restored = session.recovered
+  const [theme, setTheme] = useState(restored?.theme ?? presets[defaultPreset])
+  const [themePreset, setThemePreset] = useState(restored?.preset ?? defaultPreset)
   const [fits, setFits] = useState<SlideFit[]>([])
   const fitCache = useRef(new Map<string, SlideFit>())
-  const [dark, setDark] = useState(false)
-  const [source, setSource] = useState(sample)
-  const [filename, setFilename] = useState('field-notes.md')
-  const [selection, setSelection] = useState<{ slide: number } | { caret: number }>({ slide: 0 })
+  const [dark, setDark] = useState(restored?.dark ?? false)
+  const [source, setSource] = useState(restored?.source ?? sample)
+  const [filename, setFilename] = useState(restored?.filename ?? 'field-notes.md')
+  const [selection, setSelection] = useState<{ slide: number } | { caret: number }>({ slide: restored?.slide ?? 0 })
   const [error, setError] = useState('')
   const [downloadUrl, setDownloadUrl] = useState('')
   const fileLink = useRef<HTMLAnchorElement>(null)
@@ -62,11 +65,20 @@ function App() {
   const insertImageInput = useRef<HTMLInputElement>(null)
   const imageDialog = useRef<HTMLDialogElement>(null)
   const [imageUrlError, setImageUrlError] = useState('')
-  const [images, setImages] = useState<SlideImages>(() => new Map([
+  const [images, setImages] = useState<SlideImages>(() => restored?.images ?? new Map([
     ['local:sample-landscape.png', { data: sampleLandscape, width: 960, height: 540 }],
   ]))
   const [loadingImages, setLoadingImages] = useState(false)
   const [imageMessage, setImageMessage] = useState('')
+  const [dirty, setDirty] = useState(Boolean(restored))
+  const [saveStatus, setSaveStatus] = useState(!session.available ? 'Draft recovery is unavailable in this browser.'
+    : restored ? 'Draft recovered in this tab.' : 'Edits are saved in this browser.')
+  const firstSave = useRef(true)
+  const draftsDialog = useRef<HTMLDialogElement>(null)
+  const draftsButton = useRef<HTMLButtonElement>(null)
+  const [drafts, setDrafts] = useState<DraftRecord[]>([])
+  const [draftError, setDraftError] = useState('')
+  const [draftBusy, setDraftBusy] = useState(false)
 
   // Reuse the parsed deck when only the cursor, selected slide or theme changes.
   const slides = useMemo(() => parseSlides(source), [source])
@@ -77,6 +89,64 @@ function App() {
     .filter(url => !images.has(url))
   const selected = 'caret' in selection ? slideAtCaret(slides, selection.caret) : selection.slide
   const current = Math.min(selected, Math.max(0, slides.length - 1))
+
+  useLayoutEffect(() => {
+    if (firstSave.current) { firstSave.current = false; return }
+    if (!dirty || !session.available) return
+    let cancelled = false
+    setSaveStatus('Saving draft…')
+    void session.save({ source, filename, theme, preset: themePreset, dark, slide: current }, images).then(() => {
+      if (!cancelled) setSaveStatus('Draft saved in this browser.')
+    }).catch(() => {
+      if (!cancelled) setSaveStatus('Draft not saved. Browser storage may be full or unavailable. Keep a copy of your Markdown.')
+    })
+    return () => { cancelled = true }
+  }, [session, source, filename, theme, themePreset, dark, current, images, dirty])
+
+  async function showDrafts() {
+    draftsDialog.current?.showModal()
+    setDraftError('')
+    setDraftBusy(true)
+    try {
+      await session.flush().catch(() => {})
+      setDrafts(await session.list())
+    } catch { setDraftError('Could not read saved drafts in this browser.') }
+    finally { setDraftBusy(false) }
+  }
+
+  async function recoverDraft(id: string) {
+    setDraftBusy(true)
+    setLoading(true)
+    try {
+      await session.flush()
+      const next = await startDraft(id)
+      if (!next.available || !next.recovered) {
+        next.release()
+        throw new Error('This draft could not be recovered. Your current deck is unchanged.')
+      }
+      draftsDialog.current?.close()
+      session.release()
+      replaceSession(next)
+    } catch { setDraftError('This draft could not be recovered. Your current deck is unchanged.') }
+    finally { setDraftBusy(false); setLoading(false) }
+  }
+
+  async function discardDraft(id: string) {
+    if (!window.confirm(id === session.id ? 'Discard this draft and return to the sample deck?' : 'Permanently discard this saved draft?')) return
+    setDraftBusy(true)
+    setLoading(true)
+    setDraftError('')
+    try {
+      await session.discard(id)
+      if (id === session.id) {
+        const next = await startDraft(null)
+        draftsDialog.current?.close()
+        session.release()
+        replaceSession(next)
+      } else setDrafts(await session.list())
+    } catch (error) { setDraftError(error instanceof Error ? error.message : 'Could not discard this draft.') }
+    finally { setDraftBusy(false); setLoading(false) }
+  }
 
   // Artwork belongs only to the bundled example with unmodified preset colors.
   const preset = source === sample && presetNames.find(name => matchesPreset(theme, name))
@@ -203,6 +273,7 @@ function App() {
   }
 
   async function loadImages<T>(entries: [string, T][], decode: (value: T) => ReturnType<typeof decodeSlideImage>, unmatched = 0) {
+    setDirty(true)
     setLoadingImages(true)
     setImageMessage('')
     setDownloadUrl('')
@@ -228,6 +299,7 @@ function App() {
   }
 
   function insertImage(alt: string, destination: string) {
+    setDirty(true)
     const field = editor.current!
     const offset = imageInsertionOffset(source, slides[current], field.selectionEnd)
     const label = alt.replace(/[\r\n]/g, ' ').replace(/[\\\[\]]/g, '\\$&')
@@ -253,6 +325,7 @@ function App() {
     setLoading(true)
     try {
       const text = await file.text()
+      setDirty(true)
       setSource(text.replace(/\r\n?/g, '\n'))
       setImages(new Map())
       setImageMessage('')
@@ -274,16 +347,22 @@ function App() {
         <path d="M12 7H8.5a2.5 2.5 0 0 0 0 5H10a2.5 2.5 0 0 1 0 5H6m9-10h2a5 5 0 0 1 0 10h-2V7Z" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>SlideDash</h1>
       <span className="filename" title={filename}>{filename}</span>
-      <ThemeMenu theme={theme} disabled={exporting} onChange={next => {
+      <ThemeMenu theme={theme} initialPreset={themePreset} onPresetChange={setThemePreset} disabled={exporting} onChange={next => {
+        setDirty(true)
         setDownloadUrl('')
         setTheme(next)
       }}/>
       <button className="mode" aria-label={dark ? 'Use light mode' : 'Use dark mode'}
-        onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/></button>
+        onClick={() => { setDirty(true); setDark(!dark) }}><Icon name={dark ? 'sun' : 'moon'}/></button>
       <button className="export" disabled={!slides.length || loading || exporting || loadingImages} onClick={download}>
         <Icon name="download"/>{exporting ? 'Exporting…' : 'Export'}
       </button>
     </header>
+    <div className="draft-bar">
+      <span aria-live="polite">{saveStatus}</span>
+      <button ref={draftsButton} disabled={!session.available || loading || exporting || loadingImages}
+        aria-haspopup="dialog" onClick={() => void showDrafts()}>Drafts</button>
+    </div>
     <main>
       <section id="editor" className="editor" style={{ flexBasis: split + '%' }} aria-label="Editor">
         <div className="bar">
@@ -325,6 +404,7 @@ function App() {
         <textarea ref={editor} id="source" spellCheck={false} readOnly={loading || exporting} value={source}
           placeholder="Write or paste Markdown…"
           onChange={({ currentTarget: field }) => {
+            setDirty(true)
             setDownloadUrl('')
             setSource(field.value)
             // Forward Delete can change slide boundaries without moving the caret.
@@ -373,6 +453,24 @@ function App() {
         </nav>
       </section>
     </main>
+    <dialog ref={draftsDialog} className="drafts-dialog" aria-labelledby="drafts-title"
+      onClose={() => draftsButton.current?.focus({ preventScroll: true })}>
+      <h2 id="drafts-title">Drafts in this browser</h2>
+      <p>Each tab saves a separate deck. A draft already open elsewhere opens as an independent copy.</p>
+      {draftError && <p role="alert">{draftError}</p>}
+      {draftBusy && <p role="status">Loading drafts…</p>}
+      {!drafts.length && !draftBusy && <p>No saved drafts yet. Edit a deck to save it here.</p>}
+      <ul>{drafts.map(draft => <li key={draft.id}>
+        <div><strong>{draft.source.match(/^#{1,6}\s+(.+)/m)?.[1] || draft.filename}</strong>
+          <small>{draft.filename} · {new Date(draft.updatedAt).toLocaleString()}{draft.id === session.id && ' · Current tab'}</small></div>
+        <button disabled={draftBusy || draft.id === session.id} onClick={() => void recoverDraft(draft.id)}>Recover</button>
+        <button disabled={draftBusy} onClick={() => void discardDraft(draft.id)}>Discard</button>
+      </li>)}</ul>
+      <div className="draft-dialog-actions">
+        <button disabled={draftBusy} onClick={() => void discardDraft(session.id)}>Discard current draft</button>
+        <button autoFocus disabled={draftBusy} onClick={() => draftsDialog.current?.close()}>Close</button>
+      </div>
+    </dialog>
     <dialog ref={imageDialog} className="image-dialog" aria-labelledby="add-image-title"
       onClose={event => event.currentTarget.querySelector('form')?.reset()}>
       <h2 id="add-image-title">Add image</h2>
@@ -432,4 +530,12 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App/>)
+const root = createRoot(document.getElementById('root')!)
+let activeSession: DraftSession | undefined
+function mount(session: DraftSession) {
+  activeSession = session
+  root.render(<App key={session.id} session={session} replaceSession={mount}/>)
+}
+window.addEventListener('pagehide', () => activeSession?.release())
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
+void startDraft().then(mount)

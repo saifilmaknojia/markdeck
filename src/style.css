@@ -30,6 +30,19 @@ header { padding: 13px 22px }
 header h1 { font-size: 20px; letter-spacing: -.8px; margin: 0 }
 .filename { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--soft) }
 .filename::before { content: '/'; margin: 0 16px 0 8px }
+.draft-bar { display: flex; align-items: center; gap: 8px; padding: 3px 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 12px }
+.draft-bar span { flex: 1 }
+.draft-bar button { padding: 5px 9px; color: var(--ink) }
+.drafts-dialog { width: min(620px, calc(100vw - 24px)); max-height: 80dvh; padding: 18px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink) }
+.drafts-dialog h2 { margin: 0 0 8px }
+.drafts-dialog p { color: var(--soft); line-height: 1.5 }
+.drafts-dialog ul { list-style: none; padding: 0 }
+.drafts-dialog li { display: flex; gap: 6px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line) }
+.drafts-dialog li > div { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.drafts-dialog small { display: block; color: var(--soft); margin-top: 4px }
+.drafts-dialog button { border: 1px solid var(--line) }
+.draft-dialog-actions { display: flex; justify-content: space-between; gap: 12px }
+@media (max-width: 480px) { .drafts-dialog li { flex-wrap: wrap } .drafts-dialog li > div { flex-basis: 100% } }
 button {
   border: none;
   background: transparent;
@@ -160,7 +173,7 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
   box-shadow: 0 4px 18px #15154014;
 }
 .paper { width: min(90cqw, 165cqh) }
-.workspace:has(.playback[open]) > :is(header, main) { visibility: hidden }
+.workspace:has(.playback[open]) > :is(header, main, .draft-bar) { visibility: hidden }
 .playback {
   position: fixed;
   inset: 0;
