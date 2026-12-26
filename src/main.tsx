@@ -144,7 +144,7 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
     setLoading(true)
     setDraftError('')
     try {
-      await session.discard(id)
+      await session.discard(resetCurrent ? session.id : id)
       if (resetCurrent) {
         const next = await startDraft(null)
         draftsDialog.current?.close()
