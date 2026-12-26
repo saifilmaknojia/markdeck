@@ -36,6 +36,27 @@ external requests alongside tables, hyperlinks, section layouts, nested lists,
 inline and fenced code, emphasis, hard line breaks, and a horizontal rule.
 Opening a Markdown file clears attachments, including the bundled sample image.
 
+## Draft recovery
+
+Recovery protects the current tab across refresh, including a force refresh.
+Markdown, theme/preset, filename, selected slide and editor mode are written
+synchronously to sessionStorage. Loaded raster images use immutable IndexedDB
+snapshots referenced by the tab's record, so typing does not rewrite image bytes.
+Duplicated tabs copy sessionStorage and can reuse an image snapshot; changing
+attachments creates a new snapshot without overwriting another tab's images.
+There are no shared writable draft records, locks, leases or cross-tab deletion.
+
+**Start fresh** confirms before clearing only this tab's record and returning to
+the sample. The untouched sample is not saved. Import replaces this tab's content
+and clears its attachments. Save status stays pending while images load or save;
+storage failures remain visible without blocking editing. Text can recover even
+when its image cache is unavailable, with a warning to attach images again.
+
+There is no older-drafts library or promise of recovery after closing a tab or
+browser. Download Markdown for longer-term saving. Drafts do not sync between
+browsers or devices. Image snapshots remain in the site's browser storage since
+another tab may reference them; clearing site data removes them and tab drafts.
+
 Standard Markdown image links and references render as image rows. The
 **Add image** button inserts a Markdown link from a selected file or HTTPS URL.
 Users can also type links directly and attach or load their images. SlideDash
@@ -77,7 +98,7 @@ change export. JSZip works around duplicate paragraph settings in PptxGenJS.
 
 The static Vite build in `dist/` deploys to Cloudflare Workers static assets
 using `wrangler.jsonc`; Cloudflare Web Analytics loads on the live site.
-Markdown, local images, and deck generation stay local. No draft is recovered on refresh.
+Markdown, images, draft storage, and deck generation stay local.
 CI runs unit tests and Chromium browser tests; the latter also builds and
 type-checks. Browser export tests inspect selected PPTX XML, not PowerPoint
 rendering. See the README for the code map and local commands.
@@ -105,5 +126,5 @@ Open the file in PowerPoint and edit a heading to verify editability.
 
 ## Later
 
-Draft recovery, charts and drag-and-drop editing are deferred. Track priorities
+Charts and drag-and-drop editing are deferred. Track priorities
 in the [future backlog](https://github.com/saifilmaknojia/slidedash/issues?q=is%3Aissue+label%3Afuture).

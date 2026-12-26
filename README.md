@@ -2,13 +2,38 @@
 
 **Write in Markdown. Present beautifully.**
 
+[Try SlideDash →](https://slidedash.novaloom.workers.dev)
+
 SlideDash is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
 Markdown, local images, and PowerPoint generation stay in your browser.
-Refreshing resets the sample deck.
+Edits are saved locally so refreshing restores the current tab's draft.
 The nine-slide sample demonstrates tables, links, a bundled desert image,
 section layouts, nested lists, formatting, code, line breaks, and a horizontal rule.
 Its image is available immediately without loading anything from an external host.
+
+## Draft recovery
+
+SlideDash protects the current tab across refresh, including force refresh.
+It restores Markdown, theme and selected preset, filename, selected slide,
+editor light/dark mode, and loaded image bytes without refetching remote images.
+Separate tabs stay independent; duplicating a tab copies its current draft.
+The untouched sample is not saved until changed.
+
+**Start fresh** clears only this tab's saved draft and returns to the sample,
+after confirmation. Opening a Markdown file replaces only this tab's content
+and clears its previous image attachments.
+
+Wait for **Draft saved in this browser** before refreshing after adding images.
+Text is checkpointed synchronously; image bytes save asynchronously. Storage
+failures remain visible and leave editing available. If image recovery fails,
+the text still opens with a warning to attach or load the images again.
+
+There is no saved-drafts library or guarantee of recovery after closing a tab
+or browser. Download your Markdown for longer-term saving. Recovery stays local
+to this browser and site; it does not sync across devices. Image snapshots remain
+in browser storage so resetting one tab cannot break another tab's images.
+Clearing this site's browser data removes both drafts and cached images.
 
 Click the preview canvas or a thumbnail and press ← or → to change slides.
 Click **Preview** for fullscreen playback. Press Escape to return to the editor.
@@ -93,7 +118,8 @@ with `npx playwright install chromium` first).
 
 1. [main.tsx](src/main.tsx) imports [sample.md](src/sample.md) with Vite's
    `?raw` suffix, which reads the file as text. Typing or opening a local
-   file updates the same React state. Refreshing discards those edits.
+   file updates the same React state. [drafts.ts](src/drafts.ts) saves tab-specific
+   text/settings in sessionStorage and immutable image snapshots in IndexedDB.
 2. [slides.ts](src/slides.ts) uses Remark to turn the text into a tree of
    headings, paragraphs, lists and other Markdown blocks, with the GFM table
    and autolink extensions. Task markers and footnotes keep their original literal

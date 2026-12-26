@@ -30,6 +30,9 @@ header { padding: 13px 22px }
 header h1 { font-size: 20px; letter-spacing: -.8px; margin: 0 }
 .filename { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--soft) }
 .filename::before { content: '/'; margin: 0 16px 0 8px }
+.draft-bar { display: flex; align-items: center; gap: 8px; padding: 3px 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 12px }
+.draft-bar span { flex: 1 }
+.draft-bar button { padding: 5px 9px; color: var(--ink) }
 button {
   border: none;
   background: transparent;
@@ -160,7 +163,7 @@ footer { min-height: auto; padding-block: 12px; border-top: 1px solid var(--line
   box-shadow: 0 4px 18px #15154014;
 }
 .paper { width: min(90cqw, 165cqh) }
-.workspace:has(.playback[open]) > :is(header, main) { visibility: hidden }
+.workspace:has(.playback[open]) > :is(header, main, .draft-bar) { visibility: hidden }
 .playback {
   position: fixed;
   inset: 0;
