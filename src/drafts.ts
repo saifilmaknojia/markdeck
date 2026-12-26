@@ -5,6 +5,7 @@ const databaseName = 'slidedash-drafts'
 const pointerKey = 'slidedash:current-draft'
 const journalPrefix = 'slidedash:draft:'
 const ownerKey = (id: string) => 'ownership:' + id
+const releasedKey = (id: string) => 'slidedash:released-owner:' + id
 const leaseDuration = 60_000
 
 // These are local record IDs, not authentication secrets. HTTP origins must
@@ -240,6 +241,12 @@ export class DraftSession {
     window.removeEventListener('focus', this.probe)
     document.removeEventListener('visibilitychange', this.probe)
     if (this.db && !this.unlock) {
+      // pagehide cannot wait for an IndexedDB callback. Keep a synchronous,
+      // token-scoped release notice if teardown interrupts the cleanup below.
+      // A notice from an older owner cannot release a replacement owner's lease.
+      if (!this.deleting) {
+        try { localStorage.setItem(releasedKey(this.id), this.owner) } catch { /* Lease expiry remains the fallback. */ }
+      }
       try {
         const tx = this.db.transaction('drafts', 'readwrite')
         const store = tx.objectStore('drafts')
@@ -292,7 +299,9 @@ export class DraftSession {
       void done.catch(() => {})
       if (!release && !current) {
         const owner = await request(tx.objectStore('drafts').get(ownerKey(id)))
-        if (owner?.token && owner.until > Date.now()) {
+        let released = false
+        try { released = !!owner?.token && localStorage.getItem(releasedKey(id)) === owner.token } catch { /* Fail closed until lease expiry. */ }
+        if (owner?.token && owner.until > Date.now() && !released) {
           await done
           throw new Error('This draft is open in another tab. Close that tab before discarding it.')
         }
@@ -302,6 +311,7 @@ export class DraftSession {
       tx.objectStore('images').delete(id)
       await done
       clearJournal(id)
+      try { localStorage.removeItem(releasedKey(id)) } catch { /* Best effort. */ }
     } catch (error) { this.deleting = false; throw error }
     finally { release?.() }
   }

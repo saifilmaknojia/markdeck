@@ -302,6 +302,35 @@ test('without Web Locks, closed drafts can be discarded and expired owners fork 
   await expect(copy).toHaveCount(0)
 })
 
+test('without Web Locks, a closed owner remains discardable when asynchronous cleanup cannot run', async ({ page, context }) => {
+  await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  await page.goto('/')
+  await editor(page).fill('# Interrupted close')
+  await saved(page)
+  const id = await page.evaluate(() => sessionStorage.getItem('slidedash:current-draft')!)
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.evaluate(id => localStorage.setItem('slidedash:released-owner:' + id, 'previous-owner'), id)
+  await other.getByRole('button', { name: 'Drafts', exact: true }).click()
+  other.on('dialog', d => d.accept())
+  const row = other.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Interrupted close' })
+  await row.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(other.getByRole('alert')).toContainText('open in another tab')
+  // Simulate teardown making the asynchronous release transaction unavailable.
+  // The active owner's token must still be released synchronously on pagehide.
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[0] === 'drafts' && args[1] === 'readwrite') throw new Error('Closing document')
+      return original.apply(this, args)
+    }
+  })
+  await page.close()
+  await row.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(row).toHaveCount(0)
+  expect(await other.evaluate(id => localStorage.getItem('slidedash:released-owner:' + id), id)).toBeNull()
+})
+
 for (const alreadySaved of [false, true]) {
   test(`saved status waits for slow image loading, previously saved: ${alreadySaved}`, async ({ page }) => {
     await page.goto('/')

@@ -48,7 +48,8 @@ Checkpoint recovery never pairs a new import with an older image attachment set.
 Web Locks prevent concurrent writers. Duplicated tabs and opening an active
 draft create independent copies. If locks are unavailable, recovery always uses
 a copy and IndexedDB transactions guard renewable 60-second ownership leases.
-Normal close releases the lease; crashed owners expire. Deletion leaves a small
+Normal close releases the lease, with a synchronous owner-token notice if
+IndexedDB cleanup is interrupted by teardown; crashed owners expire. Deletion leaves a small
 tombstone so a late writer must fork into a new draft instead of resurrecting it.
 The Drafts dialog lists recent local drafts and supports recovery and
 confirmed discard. Other tabs cannot discard a draft with an active owner.
