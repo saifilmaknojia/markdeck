@@ -184,7 +184,14 @@ export async function pptxFile(deck: PptxGenJS) {
     let drawingId = 0
     const uniqueDrawings = xml.replace(/<p:cNvPr\b[^>]*>/g, tag =>
       tag.replace(/\bid="\d+"/, () => `id="${++drawingId}"`))
-    zip.file(slide.name, uniqueDrawings.replace(/(<\/a:r>(?:<a:br\/>)?)<a:pPr\b[^>]*>.*?<\/a:pPr>/g, '$1'))
+    zip.file(slide.name, uniqueDrawings.replace(/<a:p(?:\s[^>]*)?>[\s\S]*?<\/a:p>/g, paragraph => {
+      let first = true
+      return paragraph.replace(/<a:pPr\b[^>]*(?:\/>|>[\s\S]*?<\/a:pPr>)/g, properties => {
+        if (!first) return ''
+        first = false
+        return properties
+      })
+    }))
   }
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })
 }

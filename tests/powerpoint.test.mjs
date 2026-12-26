@@ -137,6 +137,21 @@ test('numbered items preserve emphasis, numbering and continuation lines', async
   }
 })
 
+test('blank code lines preserve text without duplicate paragraph properties', async () => {
+  for (const language of ['', 'js']) {
+    for (const source of ['\nfirst', '\n\nfirst', 'first\n\nsecond', 'first\n\n\nsecond']) {
+      const [xml] = await exportSlides('```' + language + '\n' + source + '\n```')
+      const shape = xml.match(/<p:sp>(?:(?!<\/p:sp>).)*name="Code".*?<\/p:sp>/s)[0]
+      const paragraphs = shape.match(/<a:p>.*?<\/a:p>/gs)
+      assert.equal(paragraphs.length, 1)
+      assert.equal(paragraphs[0].match(/<a:pPr\b/g)?.length, 1)
+      const text = Array.from(paragraphs[0].matchAll(/<a:t>(.*?)<\/a:t>|<a:br\/>/gs), match =>
+        match[0] === '<a:br/>' ? '\n' : match[1]).join('')
+      assert.equal(text, source)
+    }
+  }
+})
+
 // Verify slide order, literal text and editable, indented code in the PowerPoint archive.
 test('headings, bullets and fenced code stay editable', async () => {
   const xml = await exportSlides('# Release notes\n\n---\n## Changes\n- Faster\n\n```js\n  a < b\n---\n```')
