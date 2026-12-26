@@ -13,7 +13,7 @@ import dunes from './dunes.svg?raw'
 import night from './night.svg?raw'
 import sample from './sample.md?raw'
 import sampleLandscape from './sample-landscape.png?inline'
-import { startDraft, type DraftRecord, type DraftSession } from './drafts'
+import { startDraft, type DraftSession } from './drafts'
 
 const artwork: Record<Preset, string> = { Minimal: dunes, Executive: desert, Midnight: night }
 const presetNames = Object.keys(artwork) as Preset[]
@@ -72,19 +72,9 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
   const [imageMessage, setImageMessage] = useState('')
   const [dirty, setDirty] = useState(Boolean(restored))
   const [saveStatus, setSaveStatus] = useState(!session.available ? 'Draft recovery is unavailable in this browser.'
-    : restored ? 'Draft recovered in this tab.' : 'Edits are saved in this browser.')
+    : restored && !restored.imagesStored ? 'Text recovered. Some images could not be restored; attach or load them again.'
+      : restored ? 'Draft recovered in this tab.' : 'Edits are saved for refresh in this tab.')
   const firstSave = useRef(true)
-  const draftsDialog = useRef<HTMLDialogElement>(null)
-  const draftsButton = useRef<HTMLButtonElement>(null)
-  const [drafts, setDrafts] = useState<DraftRecord[]>([])
-  const [draftError, setDraftError] = useState('')
-  const [draftBusy, setDraftBusy] = useState(false)
-  const [saveGeneration, setSaveGeneration] = useState(0)
-
-  useEffect(() => {
-    session.onOwnershipLost = () => setSaveGeneration(value => value + 1)
-    return () => { session.onOwnershipLost = undefined }
-  }, [session])
 
   // Reuse the parsed deck when only the cursor, selected slide or theme changes.
   const slides = useMemo(() => parseSlides(source), [source])
@@ -107,52 +97,17 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
       if (!cancelled) setSaveStatus('Draft not saved. Browser storage may be full or unavailable. Keep a copy of your Markdown.')
     })
     return () => { cancelled = true }
-  }, [session, source, filename, theme, themePreset, dark, current, images, dirty, loadingImages, saveGeneration])
+  }, [session, source, filename, theme, themePreset, dark, current, images, dirty, loadingImages])
 
-  async function showDrafts() {
-    draftsDialog.current?.showModal()
-    setDraftError('')
-    setDraftBusy(true)
-    try {
-      await session.flush().catch(() => {})
-      setDrafts(await session.list())
-    } catch { setDraftError('Could not read saved drafts in this browser.') }
-    finally { setDraftBusy(false) }
-  }
-
-  async function recoverDraft(id: string) {
-    setDraftBusy(true)
+  async function startFresh() {
+    if (!window.confirm('Clear this tab’s draft and return to the sample deck?')) return
     setLoading(true)
     try {
-      await session.flush()
-      const next = await startDraft(id)
-      if (!next.available || !next.recovered) {
-        next.release()
-        throw new Error('This draft could not be recovered. Your current deck is unchanged.')
-      }
-      draftsDialog.current?.close()
+      session.clear()
       session.release()
-      replaceSession(next)
-    } catch { setDraftError('This draft could not be recovered. Your current deck is unchanged.') }
-    finally { setDraftBusy(false); setLoading(false) }
-  }
-
-  async function discardDraft(id: string) {
-    const resetCurrent = id === session.id
-    if (!window.confirm(resetCurrent ? 'Discard this draft and return to the sample deck?' : 'Permanently discard this saved draft?')) return
-    setDraftBusy(true)
-    setLoading(true)
-    setDraftError('')
-    try {
-      await session.discard(resetCurrent ? session.id : id)
-      if (resetCurrent) {
-        const next = await startDraft(null)
-        draftsDialog.current?.close()
-        session.release()
-        replaceSession(next)
-      } else setDrafts(await session.list())
-    } catch (error) { setDraftError(error instanceof Error ? error.message : 'Could not discard this draft.') }
-    finally { setDraftBusy(false); setLoading(false) }
+      replaceSession(await startDraft())
+    } catch { setError('Could not clear this tab’s saved draft. Your current deck is unchanged.') }
+    finally { setLoading(false) }
   }
 
   // Artwork belongs only to the bundled example with unmodified preset colors.
@@ -367,8 +322,8 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
     </header>
     <div className="draft-bar">
       <span aria-live="polite">{saveStatus}</span>
-      <button ref={draftsButton} disabled={!session.available || loading || exporting || loadingImages}
-        aria-haspopup="dialog" onClick={() => void showDrafts()}>Drafts</button>
+      <button disabled={loading || exporting || loadingImages}
+        onClick={() => void startFresh()}>Start fresh</button>
     </div>
     <main>
       <section id="editor" className="editor" style={{ flexBasis: split + '%' }} aria-label="Editor">
@@ -460,24 +415,6 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
         </nav>
       </section>
     </main>
-    <dialog ref={draftsDialog} className="drafts-dialog" aria-labelledby="drafts-title"
-      onClose={() => draftsButton.current?.focus({ preventScroll: true })}>
-      <h2 id="drafts-title">Drafts in this browser</h2>
-      <p>Each tab saves a separate deck. A draft already open elsewhere opens as an independent copy.</p>
-      {draftError && <p role="alert">{draftError}</p>}
-      {draftBusy && <p role="status">Loading drafts…</p>}
-      {!drafts.length && !draftBusy && <p>No saved drafts yet. Edit a deck to save it here.</p>}
-      <ul>{drafts.map(draft => <li key={draft.id}>
-        <div><strong>{draft.source.match(/^#{1,6}\s+(.+)/m)?.[1] || draft.filename}</strong>
-          <small>{draft.filename} · {new Date(draft.updatedAt).toLocaleString()}{draft.id === session.id && ' · Current tab'}</small></div>
-        <button disabled={draftBusy || draft.id === session.id} onClick={() => void recoverDraft(draft.id)}>Recover</button>
-        <button disabled={draftBusy} onClick={() => void discardDraft(draft.id)}>Discard</button>
-      </li>)}</ul>
-      <div className="draft-dialog-actions">
-        <button disabled={draftBusy} onClick={() => void discardDraft(session.id)}>Discard current draft</button>
-        <button autoFocus disabled={draftBusy} onClick={() => draftsDialog.current?.close()}>Close</button>
-      </div>
-    </dialog>
     <dialog ref={imageDialog} className="image-dialog" aria-labelledby="add-image-title"
       onClose={event => event.currentTarget.querySelector('form')?.reset()}>
       <h2 id="add-image-title">Add image</h2>

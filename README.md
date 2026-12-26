@@ -2,6 +2,8 @@
 
 **Write in Markdown. Present beautifully.**
 
+[Try SlideDash →](https://slidedash.novaloom.workers.dev)
+
 SlideDash is a browser workspace for turning Markdown into slides. Write, paste
 or open a local `.md` file. Separate slides with `---` on its own line.
 Markdown, local images, and PowerPoint generation stay in your browser.
@@ -12,26 +14,26 @@ Its image is available immediately without loading anything from an external hos
 
 ## Draft recovery
 
-Each tab has an independent draft. SlideDash saves Markdown, the deck theme and
-selected preset, the current slide, the editor's light/dark mode, filename, and
-loaded image bytes in this browser. Refreshing restores the tab's deck without
-fetching its remote images again. A duplicated tab opens an independent copy.
-The untouched sample is not added to saved drafts until you change it.
+SlideDash protects the current tab across refresh, including force refresh.
+It restores Markdown, theme and selected preset, filename, selected slide,
+editor light/dark mode, and loaded image bytes without refetching remote images.
+Separate tabs stay independent; duplicating a tab copies its current draft.
+The untouched sample is not saved until changed.
 
-Click **Drafts** to recover a previously closed deck or discard saved work.
-Recovering a draft that is still open elsewhere creates a copy. Discarding a
-draft in use by another tab is blocked. **Discard current draft** returns this
-tab to a fresh sample after confirmation. Importing a Markdown file replaces
-only the current tab's draft and clears its image attachments.
+**Start fresh** clears only this tab's saved draft and returns to the sample,
+after confirmation. Opening a Markdown file replaces only this tab's content
+and clears its previous image attachments.
 
-Wait for **Draft saved in this browser** before closing, especially after adding
-images. A small text checkpoint also protects edits during an immediate refresh.
-Storage failures are shown beside **Drafts** and leave the editor usable.
-Drafts do not sync between browsers or devices; clearing this site's browser
-data deletes them. Browsers without tab locks recover into separate copies and
-use renewable ownership leases. After a crashed tab, its draft may take up to
-one minute to become discardable. An expired tab that resumes after its draft
-was discarded saves its work as a new copy.
+Wait for **Draft saved in this browser** before refreshing after adding images.
+Text is checkpointed synchronously; image bytes save asynchronously. Storage
+failures remain visible and leave editing available. If image recovery fails,
+the text still opens with a warning to attach or load the images again.
+
+There is no saved-drafts library or guarantee of recovery after closing a tab
+or browser. Download your Markdown for longer-term saving. Recovery stays local
+to this browser and site; it does not sync across devices. Image snapshots remain
+in browser storage so resetting one tab cannot break another tab's images.
+Clearing this site's browser data removes both drafts and cached images.
 
 Click the preview canvas or a thumbnail and press ← or → to change slides.
 Click **Preview** for fullscreen playback. Press Escape to return to the editor.
@@ -117,7 +119,7 @@ with `npx playwright install chromium` first).
 1. [main.tsx](src/main.tsx) imports [sample.md](src/sample.md) with Vite's
    `?raw` suffix, which reads the file as text. Typing or opening a local
    file updates the same React state. [drafts.ts](src/drafts.ts) saves tab-specific
-   drafts in browser storage and coordinates ownership between tabs.
+   text/settings in sessionStorage and immutable image snapshots in IndexedDB.
 2. [slides.ts](src/slides.ts) uses Remark to turn the text into a tree of
    headings, paragraphs, lists and other Markdown blocks, with the GFM table
    and autolink extensions. Task markers and footnotes keep their original literal

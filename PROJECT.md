@@ -38,29 +38,24 @@ Opening a Markdown file clears attachments, including the bundled sample image.
 
 ## Draft recovery
 
-Independent drafts use IndexedDB for Markdown, theme/preset, filename, selected
-slide, editor mode and loaded raster images. A per-tab sessionStorage pointer
-allows automatic recovery on refresh; a small localStorage metadata checkpoint
-protects the latest text before an asynchronous save finishes. Image bytes are
-written only when attachments change, atomically with their draft metadata.
-Checkpoint recovery never pairs a new import with an older image attachment set.
+Recovery protects the current tab across refresh, including a force refresh.
+Markdown, theme/preset, filename, selected slide and editor mode are written
+synchronously to sessionStorage. Loaded raster images use immutable IndexedDB
+snapshots referenced by the tab's record, so typing does not rewrite image bytes.
+Duplicated tabs copy sessionStorage and can reuse an image snapshot; changing
+attachments creates a new snapshot without overwriting another tab's images.
+There are no shared writable draft records, locks, leases or cross-tab deletion.
 
-Web Locks prevent concurrent writers. Duplicated tabs and opening an active
-draft create independent copies. If locks are unavailable, recovery always uses
-a copy and IndexedDB transactions guard renewable 60-second ownership leases.
-Normal close releases the lease, with a synchronous owner-token notice if
-IndexedDB cleanup is interrupted by teardown; crashed owners expire. Deletion leaves a small
-tombstone so a late writer must fork into a new draft instead of resurrecting it.
-A synchronous checkpoint tombstone also makes post-discard edits fork before
-their text is journaled, preserving those edits even on immediate refresh.
-The Drafts dialog lists recent local drafts and supports recovery and
-confirmed discard. Other tabs cannot discard a draft with an active owner.
-Import replaces only the current draft; discard returns it to the sample.
-The untouched sample is not saved automatically. Storage failures are visible
-without blocking editing. Browser data clearing removes drafts; there is no
-cross-device sync. Loaded remote images recover without network requests.
-Recovered attachment maps retain their stored image version across text-only
-saves. The saved status stays pending while image loading or persistence is active.
+**Start fresh** confirms before clearing only this tab's record and returning to
+the sample. The untouched sample is not saved. Import replaces this tab's content
+and clears its attachments. Save status stays pending while images load or save;
+storage failures remain visible without blocking editing. Text can recover even
+when its image cache is unavailable, with a warning to attach images again.
+
+There is no older-drafts library or promise of recovery after closing a tab or
+browser. Download Markdown for longer-term saving. Drafts do not sync between
+browsers or devices. Image snapshots remain in the site's browser storage since
+another tab may reference them; clearing site data removes them and tab drafts.
 
 Standard Markdown image links and references render as image rows. The
 **Add image** button inserts a Markdown link from a selected file or HTTPS URL.
