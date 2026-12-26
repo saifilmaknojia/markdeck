@@ -28,7 +28,10 @@ Wait for **Draft saved in this browser** before closing, especially after adding
 images. A small text checkpoint also protects edits during an immediate refresh.
 Storage failures are shown beside **Drafts** and leave the editor usable.
 Drafts do not sync between browsers or devices; clearing this site's browser
-data deletes them. Browsers without tab locks recover into separate copies.
+data deletes them. Browsers without tab locks recover into separate copies and
+use renewable ownership leases. After a crashed tab, its draft may take up to
+one minute to become discardable. An expired tab that resumes after its draft
+was discarded saves its work as a new copy.
 
 Click the preview canvas or a thumbnail and press ← or → to change slides.
 Click **Preview** for fullscreen playback. Press Escape to return to the editor.

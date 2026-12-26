@@ -47,12 +47,17 @@ Checkpoint recovery never pairs a new import with an older image attachment set.
 
 Web Locks prevent concurrent writers. Duplicated tabs and opening an active
 draft create independent copies. If locks are unavailable, recovery always uses
-a copy. The Drafts dialog lists recent local drafts and supports recovery and
+a copy and IndexedDB transactions guard renewable 60-second ownership leases.
+Normal close releases the lease; crashed owners expire. Deletion leaves a small
+tombstone so a late writer must fork into a new draft instead of resurrecting it.
+The Drafts dialog lists recent local drafts and supports recovery and
 confirmed discard. Other tabs cannot discard a draft with an active owner.
 Import replaces only the current draft; discard returns it to the sample.
 The untouched sample is not saved automatically. Storage failures are visible
 without blocking editing. Browser data clearing removes drafts; there is no
 cross-device sync. Loaded remote images recover without network requests.
+Recovered attachment maps retain their stored image version across text-only
+saves. The saved status stays pending while image loading or persistence is active.
 
 Standard Markdown image links and references render as image rows. The
 **Add image** button inserts a Markdown link from a selected file or HTTPS URL.

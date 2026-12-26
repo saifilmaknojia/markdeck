@@ -4,6 +4,19 @@ import { presets, type Preset, type Theme } from './themes'
 const databaseName = 'slidedash-drafts'
 const pointerKey = 'slidedash:current-draft'
 const journalPrefix = 'slidedash:draft:'
+const ownerKey = (id: string) => 'ownership:' + id
+const leaseDuration = 60_000
+
+// These are local record IDs, not authentication secrets. HTTP origins must
+// remain usable when the secure-context randomUUID API is absent.
+function newId(): string {
+  try {
+    if (typeof globalThis.crypto?.randomUUID === 'function') return crypto.randomUUID()
+    const bytes = new Uint8Array(16)
+    crypto.getRandomValues(bytes)
+    return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  } catch { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2) }
+}
 
 export interface DraftContent {
   source: string
@@ -19,7 +32,7 @@ export interface DraftRecord extends DraftContent {
   updatedAt: number
   imageVersion: string
 }
-export interface RecoveredDraft extends DraftRecord { images: SlideImages }
+export interface RecoveredDraft extends DraftRecord { images: SlideImages, imagesStored: boolean }
 
 function record(value: unknown): value is DraftRecord {
   if (!value || typeof value !== 'object') return false
@@ -28,8 +41,8 @@ function record(value: unknown): value is DraftRecord {
     && typeof d.filename === 'string' && typeof d.dark === 'boolean'
     && Number.isSafeInteger(d.slide) && d.slide >= 0 && Number.isFinite(d.updatedAt)
     && typeof d.imageVersion === 'string' && !!d.theme
-    && Object.hasOwn(presets, d.preset)
-    && [d.theme.background, d.theme.text, d.theme.accent].every(color => /^#[\da-f]{6}$/i.test(color))
+    && typeof d.preset === 'string' && Object.hasOwn(presets, d.preset)
+    && [d.theme.background, d.theme.text, d.theme.accent].every(color => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color))
     && typeof d.theme.font === 'string' && /^[\w ,\-]{1,80}$/.test(d.theme.font)
 }
 function journal(id: string): DraftRecord | undefined {
@@ -74,15 +87,18 @@ function database(): Promise<IDBDatabase> {
 async function read(db: IDBDatabase, id: string): Promise<RecoveredDraft | undefined> {
   const tx = db.transaction(['drafts', 'images'])
   const done = complete(tx)
-  const [[stored, pictures]] = await Promise.all([Promise.all([
+  const [[stored, pictures, owner]] = await Promise.all([Promise.all([
     request(tx.objectStore('drafts').get(id)), request(tx.objectStore('images').get(id)),
+    request(tx.objectStore('drafts').get(ownerKey(id))),
   ]), done])
+  if (owner?.deleted) { clearJournal(id); return }
   const recent = journal(id)
   const saved = record(stored) ? stored : undefined
   const latest = recent && (!saved || recent.updatedAt > saved.updatedAt) ? recent : saved
   if (!latest) return
   const images = new Map<string, SlideImage>()
-  if (pictures?.version === latest.imageVersion && Array.isArray(pictures.entries)) {
+  const imagesStored = pictures?.version === latest.imageVersion && Array.isArray(pictures.entries)
+  if (imagesStored) {
     for (const entry of pictures.entries) {
       if (!Array.isArray(entry) || entry.length !== 2) continue
       const [key, image] = entry
@@ -92,7 +108,7 @@ async function read(db: IDBDatabase, id: string): Promise<RecoveredDraft | undef
         && image.width > 0 && image.height > 0 && image.width * image.height <= 16_000_000) images.set(key, image)
     }
   }
-  return { ...latest, images }
+  return { ...latest, images, imagesStored }
 }
 
 // A lock lasts for the lifetime of this document. Cloned sessionStorage cannot
@@ -108,7 +124,7 @@ async function lock(id: string): Promise<(() => void) | undefined> {
 }
 
 export class DraftSession {
-  readonly id: string
+  id: string
   readonly recovered?: RecoveredDraft
   readonly available: boolean
   private pending = Promise.resolve()
@@ -116,6 +132,11 @@ export class DraftSession {
   private savedImages?: SlideImages
   private imageVersions = new WeakMap<object, string>()
   private timestamp: number
+  private owner = newId()
+  private timer?: number
+  private deleting = false
+  onOwnershipLost?: () => void
+  private probe = () => { void this.renew().catch(() => {}) }
 
   constructor(private db: IDBDatabase | undefined, id: string,
     private unlock?: () => void, recovered?: RecoveredDraft) {
@@ -123,12 +144,42 @@ export class DraftSession {
     this.available = !!db
     this.recovered = recovered
     this.timestamp = recovered?.updatedAt ?? 0
+    if (recovered) {
+      this.imageVersions.set(recovered.images, recovered.imageVersion)
+      if (id === recovered.id && recovered.imagesStored) this.savedImages = recovered.images
+    }
+  }
+
+  async prepare() {
+    if (!this.db || !this.active || this.unlock) return
+    const tx = this.db.transaction('drafts', 'readwrite')
+    const done = complete(tx)
+    tx.objectStore('drafts').put({ id: ownerKey(this.id), token: this.owner, until: Date.now() + leaseDuration })
+    await done
+    window.clearInterval(this.timer)
+    this.timer = window.setInterval(this.probe, 15_000)
+    window.addEventListener('focus', this.probe)
+    document.addEventListener('visibilitychange', this.probe)
+  }
+
+  private async renew() {
+    if (!this.db || !this.active || this.deleting || this.unlock) return
+    const id = this.id
+    const tx = this.db.transaction('drafts', 'readwrite')
+    const done = complete(tx)
+    void done.catch(() => {})
+    const owner = await request(tx.objectStore('drafts').get(ownerKey(id)))
+    if (!this.active || this.deleting) { await done; return }
+    const lost = owner?.token !== this.owner
+    if (!lost) tx.objectStore('drafts').put({ id: ownerKey(id), token: this.owner, until: Date.now() + leaseDuration })
+    await done
+    if (lost && this.active && !this.deleting && id === this.id) this.onOwnershipLost?.()
   }
 
   save(content: DraftContent, images: SlideImages) {
-    if (!this.db || !this.active) return Promise.reject(new Error('Draft recovery unavailable'))
+    if (!this.db || !this.active || this.deleting) return Promise.reject(new Error('Draft recovery unavailable'))
     let imageVersion = this.imageVersions.get(images)
-    if (!imageVersion) { imageVersion = crypto.randomUUID(); this.imageVersions.set(images, imageVersion) }
+    if (!imageVersion) { imageVersion = newId(); this.imageVersions.set(images, imageVersion) }
     const snapshot: DraftRecord = {
       source: content.source, filename: content.filename, theme: content.theme,
       preset: content.preset, dark: content.dark, slide: content.slide, id: this.id, version: 1, imageVersion,
@@ -139,26 +190,63 @@ export class DraftSession {
     try { localStorage.setItem(journalPrefix + this.id, JSON.stringify(snapshot)) } catch { /* IndexedDB remains the main store. */ }
     this.pending = this.pending.catch(() => {}).then(async () => {
       if (!this.active) return
-      const tx = this.db!.transaction(['drafts', 'images'], 'readwrite')
-      const done = complete(tx)
-      try {
-        tx.objectStore('drafts').put(snapshot)
-        if (this.savedImages !== images) tx.objectStore('images').put({ id: this.id, version: imageVersion, entries: [...images] })
-      } catch (error) {
-        tx.abort()
-        await done.catch(() => {})
-        throw error
+      while (this.active && !this.deleting) {
+        const tx = this.db!.transaction(['drafts', 'images'], 'readwrite')
+        const done = complete(tx)
+        void done.catch(() => {})
+        try {
+          if (!this.unlock) {
+            const owner = await request(tx.objectStore('drafts').get(ownerKey(this.id)))
+            if (!this.active || this.deleting) { await done; return }
+            if (owner?.token !== this.owner) {
+              await done
+              // A suspended/expired owner must never recreate a deleted draft.
+              // Keep its work as a new independent copy instead.
+              const oldId = this.id
+              const checkpoint = journal(oldId)
+              this.id = newId()
+              this.savedImages = undefined
+              try {
+                sessionStorage.setItem(pointerKey, this.id)
+                if (checkpoint) localStorage.setItem(journalPrefix + this.id, JSON.stringify({ ...checkpoint, id: this.id }))
+                clearJournal(oldId)
+              } catch { /* The pending IndexedDB save still protects this copy. */ }
+              await this.prepare()
+              continue
+            }
+            tx.objectStore('drafts').put({ id: ownerKey(this.id), token: this.owner, until: Date.now() + leaseDuration })
+          }
+          tx.objectStore('drafts').put({ ...snapshot, id: this.id })
+          if (this.savedImages !== images) tx.objectStore('images').put({ id: this.id, version: imageVersion, entries: [...images] })
+        } catch (error) {
+          try { tx.abort() } catch { /* The transaction may already have aborted. */ }
+          await done.catch(() => {})
+          throw error
+        }
+        await done
+        this.savedImages = images
+        if (journal(this.id)?.updatedAt === snapshot.updatedAt) clearJournal(this.id)
+        break
       }
-      await done
-      this.savedImages = images
-      if (journal(this.id)?.updatedAt === snapshot.updatedAt) clearJournal(this.id)
     })
     return this.pending
   }
 
   flush() { return this.pending }
   release() {
+    if (!this.active) return
     this.active = false
+    window.clearInterval(this.timer)
+    window.removeEventListener('focus', this.probe)
+    document.removeEventListener('visibilitychange', this.probe)
+    if (this.db && !this.unlock) {
+      try {
+        const tx = this.db.transaction('drafts', 'readwrite')
+        const store = tx.objectStore('drafts')
+        const req = store.get(ownerKey(this.id))
+        req.onsuccess = () => { if (req.result?.token === this.owner) store.delete(ownerKey(this.id)) }
+      } catch { /* A crashed/closed owner also expires after its lease. */ }
+    }
     this.unlock?.()
     this.db?.close()
   }
@@ -167,12 +255,17 @@ export class DraftSession {
     const tx = this.db.transaction('drafts')
     const done = complete(tx)
     const [entries]: [unknown[], void] = await Promise.all([request(tx.objectStore('drafts').getAll()), done])
+    const deleted = new Set(entries.flatMap(entry => {
+      const value = entry as { id?: unknown, deleted?: unknown }
+      return value?.deleted && typeof value.id === 'string' && value.id.startsWith('ownership:') ? [value.id.slice('ownership:'.length)] : []
+    }))
     const drafts = new Map(entries.filter(record).map(draft => [draft.id, draft]))
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i)
         if (!key?.startsWith(journalPrefix)) continue
         const draft = journal(key.slice(journalPrefix.length))
+        if (draft && deleted.has(draft.id)) continue
         if (draft && (!drafts.has(draft.id) || drafts.get(draft.id)!.updatedAt < draft.updatedAt)) drafts.set(draft.id, draft)
       }
     } catch { /* Saved IndexedDB drafts are still listed. */ }
@@ -181,19 +274,29 @@ export class DraftSession {
   async discard(id: string) {
     if (!this.db) throw new Error('Draft recovery unavailable')
     let release: (() => void) | undefined
-    if (id === this.id) await this.flush().catch(() => {})
+    if (id === this.id) { await this.flush().catch(() => {}); this.deleting = true }
     else {
       release = await lock(id)
-      if (!release) throw new Error('This draft is open in another tab. Close that tab before discarding it.')
+      if (!release && navigator.locks) throw new Error('This draft is open in another tab. Close that tab before discarding it.')
     }
     try {
       const tx = this.db.transaction(['drafts', 'images'], 'readwrite')
       const done = complete(tx)
+      void done.catch(() => {})
+      if (!release && id !== this.id) {
+        const owner = await request(tx.objectStore('drafts').get(ownerKey(id)))
+        if (owner?.token && owner.until > Date.now()) {
+          await done
+          throw new Error('This draft is open in another tab. Close that tab before discarding it.')
+        }
+      }
+      tx.objectStore('drafts').put({ id: ownerKey(id), deleted: true })
       tx.objectStore('drafts').delete(id)
       tx.objectStore('images').delete(id)
       await done
       clearJournal(id)
-    } finally { release?.() }
+    } catch (error) { this.deleting = false; throw error }
+    finally { release?.() }
   }
 }
 
@@ -206,22 +309,26 @@ export async function startDraft(id?: string | null): Promise<DraftSession> {
   let db: IDBDatabase | undefined
   let release: (() => void) | undefined
   let recovered: RecoveredDraft | undefined
+  let session: DraftSession | undefined
   try {
     db = await database()
     release = id ? await lock(id) : undefined
     recovered = id ? await read(db, id) : undefined
     if (explicit && !recovered) throw new Error('Draft no longer exists')
     const copy = !!recovered && !release
-    if (!release || !id) {
-      id = crypto.randomUUID()
+    if (!recovered || !release || !id) {
+      release?.()
+      id = newId()
       release = await lock(id)
     }
-    const session = new DraftSession(db, id!, release, recovered)
+    session = new DraftSession(db, id!, release, recovered)
+    await session.prepare()
     if (copy && recovered) await session.save(recovered, recovered.images)
     try { sessionStorage.setItem(pointerKey, session.id) } catch { /* Recent drafts still work. */ }
     return session
   } catch {
-    release?.(); db?.close()
-    return new DraftSession(undefined, crypto.randomUUID(), undefined, recovered)
+    if (session) session.release()
+    else { release?.(); db?.close() }
+    return new DraftSession(undefined, newId(), undefined, recovered)
   }
 }

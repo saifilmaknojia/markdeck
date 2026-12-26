@@ -79,6 +79,12 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
   const [drafts, setDrafts] = useState<DraftRecord[]>([])
   const [draftError, setDraftError] = useState('')
   const [draftBusy, setDraftBusy] = useState(false)
+  const [saveGeneration, setSaveGeneration] = useState(0)
+
+  useEffect(() => {
+    session.onOwnershipLost = () => setSaveGeneration(value => value + 1)
+    return () => { session.onOwnershipLost = undefined }
+  }, [session])
 
   // Reuse the parsed deck when only the cursor, selected slide or theme changes.
   const slides = useMemo(() => parseSlides(source), [source])
@@ -94,14 +100,14 @@ function App({ session, replaceSession }: { session: DraftSession, replaceSessio
     if (firstSave.current) { firstSave.current = false; return }
     if (!dirty || !session.available) return
     let cancelled = false
-    setSaveStatus('Saving draft…')
+    setSaveStatus(loadingImages ? 'Loading images… Draft not saved yet.' : 'Saving draft…')
     void session.save({ source, filename, theme, preset: themePreset, dark, slide: current }, images).then(() => {
-      if (!cancelled) setSaveStatus('Draft saved in this browser.')
+      if (!cancelled && !loadingImages) setSaveStatus('Draft saved in this browser.')
     }).catch(() => {
       if (!cancelled) setSaveStatus('Draft not saved. Browser storage may be full or unavailable. Keep a copy of your Markdown.')
     })
     return () => { cancelled = true }
-  }, [session, source, filename, theme, themePreset, dark, current, images, dirty])
+  }, [session, source, filename, theme, themePreset, dark, current, images, dirty, loadingImages, saveGeneration])
 
   async function showDrafts() {
     draftsDialog.current?.showModal()

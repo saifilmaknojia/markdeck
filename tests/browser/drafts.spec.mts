@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import JSZip from 'jszip'
 import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Markdown' })
 const saved = (page: Page) => expect(page.getByText('Draft saved in this browser.', { exact: true })).toBeVisible()
@@ -204,4 +205,137 @@ test('a draft removed from a stale list does not change the current tab pointer'
   expect(await other.evaluate(() => sessionStorage.getItem('slidedash:current-draft'))).toBe(pointer)
   await other.reload()
   await expect(editor(other)).toHaveValue('# Current deck')
+})
+
+for (const blockedStorage of [false, true]) {
+  test(`startup works without randomUUID, storage blocked: ${blockedStorage}`, async ({ page }) => {
+    await page.addInitScript(blocked => {
+      Object.defineProperty(crypto, 'randomUUID', { value: undefined })
+      Object.defineProperty(navigator, 'locks', { value: undefined })
+      if (blocked) indexedDB.open = () => { throw new DOMException('Blocked', 'SecurityError') }
+    }, blockedStorage)
+    await page.goto('/')
+    await editor(page).fill('# HTTP-compatible editor')
+    await expect(editor(page)).toHaveValue('# HTTP-compatible editor')
+    if (!blockedStorage) {
+      await saved(page)
+      await page.reload()
+      await expect(editor(page)).toHaveValue('# HTTP-compatible editor')
+    }
+  })
+}
+
+test('failed text save after recovery preserves existing image versions', async ({ page }) => {
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      if ((window as unknown as { failText?: boolean }).failText && this.name === 'drafts' && args[0]?.version === 1) {
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      return put.apply(this, args)
+    }
+  })
+  await page.goto('/')
+  await editor(page).fill('# Before\n\n![Retained](picture.png)')
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'picture.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await saved(page)
+  await page.reload()
+  await page.evaluate(() => { (window as unknown as { failText: boolean }).failText = true })
+  const source = '# Edited after recovery\n\n![Retained](picture.png)'
+  await editor(page).fill(source)
+  await expect(page.getByText(/Draft not saved/)).toBeVisible()
+  await page.reload()
+  await expect(editor(page)).toHaveValue(source)
+  await expect(preview(page).getByRole('img', { name: 'Retained' })).toBeVisible()
+})
+
+test('without Web Locks, closed drafts can be discarded and expired owners fork safely', async ({ page, context }) => {
+  await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  await page.goto('/')
+  await editor(page).fill('# Lease draft\n\n![Lease image](lease.png)')
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'lease.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await saved(page)
+  const id = await page.evaluate(() => sessionStorage.getItem('slidedash:current-draft'))
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByRole('button', { name: 'Drafts', exact: true }).click()
+  const dialog = other.getByRole('dialog', { name: 'Drafts in this browser' })
+  other.on('dialog', d => d.accept())
+  const row = dialog.getByRole('listitem').filter({ hasText: 'Lease draft' })
+  await row.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(other.getByRole('alert')).toContainText('open in another tab')
+  // Simulate a suspended tab whose ownership lease expired.
+  await other.evaluate(id => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('slidedash-drafts', 1)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('drafts', 'readwrite')
+      const store = tx.objectStore('drafts')
+      const get = store.get('ownership:' + id)
+      get.onsuccess = () => store.put({ ...get.result, until: 0 })
+      tx.oncomplete = () => { open.result.close(); resolve() }
+      tx.onerror = () => reject(tx.error)
+    }
+  }), id)
+  await row.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(row).toHaveCount(0)
+  await editor(page).fill('# Preserved as a new copy\n\n![Lease image](lease.png)')
+  await saved(page)
+  expect(await page.evaluate(() => sessionStorage.getItem('slidedash:current-draft'))).not.toBe(id)
+  const storedImages = await page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+    const open = indexedDB.open('slidedash-drafts', 1)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('images')
+      const get = tx.objectStore('images').get(sessionStorage.getItem('slidedash:current-draft')!)
+      get.onsuccess = () => resolve(get.result.entries.map((entry: [string, unknown]) => entry[0]))
+      get.onerror = () => reject(get.error)
+      tx.oncomplete = () => open.result.close()
+    }
+  }))
+  expect(storedImages).toContain('local:lease.png')
+  await page.close()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await other.getByRole('button', { name: 'Drafts', exact: true }).click()
+  const copy = dialog.getByRole('listitem').filter({ hasText: 'Preserved as a new copy' })
+  await copy.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(copy).toHaveCount(0)
+})
+
+for (const alreadySaved of [false, true]) {
+  test(`saved status waits for slow image loading, previously saved: ${alreadySaved}`, async ({ page }) => {
+    await page.goto('/')
+    let release!: () => void
+    const response = new Promise<void>(resolve => { release = resolve })
+    const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+    await page.route('https://images.example/slow.png', async route => {
+      await response
+      await route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') })
+    })
+    await editor(page).fill('# Image loading\n\n![Slow](https://images.example/slow.png)')
+    if (alreadySaved) await saved(page)
+    await page.getByRole('button', { name: 'Load linked image', exact: true }).click()
+    try {
+      await expect(page.getByText('Loading images… Draft not saved yet.', { exact: true })).toBeVisible()
+      await expect(page.getByText('Draft saved in this browser.', { exact: true })).toHaveCount(0)
+    } finally { release() }
+    await saved(page)
+    await expect(preview(page).getByRole('img', { name: 'Slow' })).toBeVisible()
+    await page.reload()
+    await expect(preview(page).getByRole('img', { name: 'Slow' })).toBeVisible()
+  })
+}
+
+test('the editor mounts and recovers on an actual non-localhost HTTP origin', async ({ page }) => {
+  await page.route('http://slidedash.test/**', route => {
+    const path = new URL(route.request().url()).pathname
+    return route.fulfill({ path: resolve('dist', path === '/' ? 'index.html' : path.slice(1)) })
+  })
+  await page.goto('http://slidedash.test/')
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(false)
+  expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe('undefined')
+  await editor(page).fill('# HTTP origin draft')
+  await saved(page)
+  await page.reload()
+  await expect(editor(page)).toHaveValue('# HTTP origin draft')
 })
