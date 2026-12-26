@@ -51,6 +51,8 @@ a copy and IndexedDB transactions guard renewable 60-second ownership leases.
 Normal close releases the lease, with a synchronous owner-token notice if
 IndexedDB cleanup is interrupted by teardown; crashed owners expire. Deletion leaves a small
 tombstone so a late writer must fork into a new draft instead of resurrecting it.
+A synchronous checkpoint tombstone also makes post-discard edits fork before
+their text is journaled, preserving those edits even on immediate refresh.
 The Drafts dialog lists recent local drafts and supports recovery and
 confirmed discard. Other tabs cannot discard a draft with an active owner.
 Import replaces only the current draft; discard returns it to the sample.

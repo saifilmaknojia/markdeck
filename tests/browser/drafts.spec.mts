@@ -302,6 +302,84 @@ test('without Web Locks, closed drafts can be discarded and expired owners fork 
   await expect(copy).toHaveCount(0)
 })
 
+test('failed discard restores the latest text checkpoint', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  await page.goto('/')
+  await editor(page).fill('# Saved original')
+  await saved(page)
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && value?.version === 1) throw new Error('Save unavailable')
+      const result = put.call(this, value, key)
+      if (this.name === 'drafts' && value?.deleted) this.transaction.abort()
+      return result
+    }
+  })
+  await editor(page).fill('# Latest checkpoint survives failed discard')
+  await expect(page.getByText(/Draft not saved\. Browser storage/)).toBeVisible()
+  const checkpoint = await page.evaluate(() => localStorage.getItem('slidedash:draft:' + sessionStorage.getItem('slidedash:current-draft')))
+  await page.getByRole('button', { name: 'Drafts', exact: true }).click()
+  page.on('dialog', d => d.accept())
+  await page.getByRole('button', { name: 'Discard current draft', exact: true }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('slidedash:draft:' + sessionStorage.getItem('slidedash:current-draft')))).toBe(checkpoint)
+  await page.reload()
+  await expect(editor(page)).toHaveValue('# Latest checkpoint survives failed discard')
+})
+
+for (const editAfterDiscard of [false, true]) {
+  test(`without Web Locks, refresh after cross-tab discard preserves only new edits: ${editAfterDiscard}`, async ({ page, context }) => {
+    await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+    await page.goto('/')
+    await editor(page).fill('# Discarded original')
+    await saved(page)
+    const id = await page.evaluate(() => sessionStorage.getItem('slidedash:current-draft')!)
+    const other = await context.newPage()
+    await other.goto('/')
+    await other.evaluate(id => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('slidedash-drafts', 1)
+      open.onsuccess = () => {
+        const tx = open.result.transaction('drafts', 'readwrite')
+        const store = tx.objectStore('drafts')
+        const get = store.get('ownership:' + id)
+        get.onsuccess = () => store.put({ ...get.result, until: 0 })
+        tx.oncomplete = () => { open.result.close(); resolve() }
+        tx.onerror = () => reject(tx.error)
+      }
+    }), id)
+    await other.getByRole('button', { name: 'Drafts', exact: true }).click()
+    other.on('dialog', d => d.accept())
+    const row = other.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Discarded original' })
+    await row.getByRole('button', { name: 'Discard', exact: true }).click()
+    await expect(row).toHaveCount(0)
+    if (editAfterDiscard) {
+      // Never deliver ownership reads: refresh interrupts the asynchronous save
+      // before it can notice deletion or persist this edit in IndexedDB.
+      await page.evaluate(() => {
+        const get = IDBObjectStore.prototype.get
+        IDBObjectStore.prototype.get = function (key) {
+          const result = get.call(this, key)
+          if (this.name !== 'drafts' || !String(key).startsWith('ownership:')) return result
+          return new Proxy(result, {
+            get: (target, property) => Reflect.get(target, property, target),
+            set: (target, property, value) => property === 'onsuccess' || Reflect.set(target, property, value, target),
+          })
+        }
+      })
+      await editor(page).fill('# New edits after discard')
+    }
+    await page.reload()
+    await expect(editor(page)).toHaveValue(editAfterDiscard ? '# New edits after discard' : /^# Field notes/)
+    await page.getByRole('button', { name: 'Drafts', exact: true }).click()
+    await expect(page.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Discarded original' })).toHaveCount(0)
+    if (editAfterDiscard) {
+      await expect(page.getByRole('dialog').getByRole('listitem').filter({ hasText: 'New edits after discard' }).first()).toBeVisible()
+      expect(await page.evaluate(() => sessionStorage.getItem('slidedash:current-draft'))).not.toBe(id)
+    }
+  })
+}
+
 test('without Web Locks, a closed owner remains discardable when asynchronous cleanup cannot run', async ({ page, context }) => {
   await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
   await page.goto('/')

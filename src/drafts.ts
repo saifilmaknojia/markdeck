@@ -4,6 +4,7 @@ import { presets, type Preset, type Theme } from './themes'
 const databaseName = 'slidedash-drafts'
 const pointerKey = 'slidedash:current-draft'
 const journalPrefix = 'slidedash:draft:'
+const discardedCheckpoint = '{"deleted":true}'
 const ownerKey = (id: string) => 'ownership:' + id
 const releasedKey = (id: string) => 'slidedash:released-owner:' + id
 const leaseDuration = 60_000
@@ -55,6 +56,9 @@ function journal(id: string): DraftRecord | undefined {
 function clearJournal(id: string) {
   try { localStorage.removeItem(journalPrefix + id) } catch { /* Best effort. */ }
 }
+function checkpointDiscarded(id: string) {
+  try { return localStorage.getItem(journalPrefix + id) === discardedCheckpoint } catch { return false }
+}
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result)
@@ -92,7 +96,7 @@ async function read(db: IDBDatabase, id: string): Promise<RecoveredDraft | undef
     request(tx.objectStore('drafts').get(id)), request(tx.objectStore('images').get(id)),
     request(tx.objectStore('drafts').get(ownerKey(id))),
   ]), done])
-  if (owner?.deleted) { clearJournal(id); return }
+  if (owner?.deleted) { if (!checkpointDiscarded(id)) clearJournal(id); return }
   const recent = journal(id)
   const saved = record(stored) ? stored : undefined
   const latest = recent && (!saved || recent.updatedAt > saved.updatedAt) ? recent : saved
@@ -177,8 +181,26 @@ export class DraftSession {
     if (lost && this.active && !this.deleting && id === this.id) this.onOwnershipLost?.()
   }
 
+  private fork() {
+    const oldId = this.id
+    const checkpoint = journal(oldId)
+    this.id = newId()
+    this.savedImages = undefined
+    try {
+      sessionStorage.setItem(pointerKey, this.id)
+      if (checkpoint) {
+        localStorage.setItem(journalPrefix + this.id, JSON.stringify({ ...checkpoint, id: this.id }))
+        clearJournal(oldId)
+      }
+    } catch { /* The pending IndexedDB save still protects this copy. */ }
+  }
+
   save(content: DraftContent, images: SlideImages) {
     if (!this.db || !this.active || this.deleting) return Promise.reject(new Error('Draft recovery unavailable'))
+    // A discarded ID must not receive even a temporary text checkpoint: refresh
+    // can interrupt the asynchronous ownership check before it forks the draft.
+    const forked = !this.unlock && checkpointDiscarded(this.id)
+    if (forked) this.fork()
     let imageVersion = this.imageVersions.get(images)
     if (!imageVersion) { imageVersion = newId(); this.imageVersions.set(images, imageVersion) }
     const snapshot: DraftRecord = {
@@ -191,6 +213,7 @@ export class DraftSession {
     try { localStorage.setItem(journalPrefix + this.id, JSON.stringify(snapshot)) } catch { /* IndexedDB remains the main store. */ }
     this.pending = this.pending.catch(() => {}).then(async () => {
       if (!this.active) return
+      if (forked) await this.prepare()
       while (this.active && !this.deleting) {
         const tx = this.db!.transaction(['drafts', 'images'], 'readwrite')
         const done = complete(tx)
@@ -203,15 +226,7 @@ export class DraftSession {
               await done
               // A suspended/expired owner must never recreate a deleted draft.
               // Keep its work as a new independent copy instead.
-              const oldId = this.id
-              const checkpoint = journal(oldId)
-              this.id = newId()
-              this.savedImages = undefined
-              try {
-                sessionStorage.setItem(pointerKey, this.id)
-                if (checkpoint) localStorage.setItem(journalPrefix + this.id, JSON.stringify({ ...checkpoint, id: this.id }))
-                clearJournal(oldId)
-              } catch { /* The pending IndexedDB save still protects this copy. */ }
+              this.fork()
               await this.prepare()
               continue
             }
@@ -282,6 +297,9 @@ export class DraftSession {
     if (!this.db) throw new Error('Draft recovery unavailable')
     const current = id === this.id
     let release: (() => void) | undefined
+    let previousCheckpoint: string | null | undefined
+    let marked = false
+    let transaction: IDBTransaction | undefined
     if (current) {
       await this.flush().catch(() => {})
       // The queued save may have forked after losing ownership. Discard the
@@ -295,6 +313,7 @@ export class DraftSession {
     }
     try {
       const tx = this.db.transaction(['drafts', 'images'], 'readwrite')
+      transaction = tx
       const done = complete(tx)
       void done.catch(() => {})
       if (!release && !current) {
@@ -306,13 +325,29 @@ export class DraftSession {
           throw new Error('This draft is open in another tab. Close that tab before discarding it.')
         }
       }
+      // Publish deletion intent before the async commit, so resumed owners
+      // checkpoint new edits under a fresh ID immediately. Roll back on failure.
+      try {
+        previousCheckpoint = localStorage.getItem(journalPrefix + id)
+        localStorage.setItem(journalPrefix + id, discardedCheckpoint)
+        marked = true
+      } catch { /* IndexedDB remains authoritative when checkpoints are unavailable. */ }
       tx.objectStore('drafts').put({ id: ownerKey(id), deleted: true })
       tx.objectStore('drafts').delete(id)
       tx.objectStore('images').delete(id)
       await done
-      clearJournal(id)
       try { localStorage.removeItem(releasedKey(id)) } catch { /* Best effort. */ }
-    } catch (error) { this.deleting = false; throw error }
+    } catch (error) {
+      try { transaction?.abort() } catch { /* The transaction may already have finished. */ }
+      if (marked && checkpointDiscarded(id)) {
+        try {
+          if (previousCheckpoint === null) clearJournal(id)
+          else if (previousCheckpoint !== undefined) localStorage.setItem(journalPrefix + id, previousCheckpoint)
+        } catch { /* Storage failures are reported to the caller. */ }
+      }
+      this.deleting = false
+      throw error
+    }
     finally { release?.() }
   }
 }
